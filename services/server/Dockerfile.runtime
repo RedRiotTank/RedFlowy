@@ -5,6 +5,7 @@ RUN apt-get update \
     && update-ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY appflowy_cloud /usr/local/bin/appflowy_cloud
+COPY appflowy_worker /usr/local/bin/appflowy_worker
 COPY migrations /app/migrations
 ENV APP_ENVIRONMENT=production \
     RUST_BACKTRACE=1 \

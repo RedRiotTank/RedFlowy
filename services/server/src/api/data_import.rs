@@ -104,7 +104,7 @@ async fn create_import_handler(
     task,
     &host,
     &workspace_id,
-    0,
+    params.content_length as usize,
     Some(presigned_url),
     &state.redis_connection_manager,
     &state.pg_pool,
@@ -384,10 +384,35 @@ pub async fn write_multiple_part(
 }
 
 fn get_host_from_request(req: &HttpRequest) -> String {
-  req
+  if let Some(host) = req
     .headers()
     .get("X-Host")
     .and_then(|h| h.to_str().ok())
-    .unwrap_or("https://beta.appflowy.cloud")
-    .to_string()
+    .map(str::trim)
+    .filter(|host| !host.is_empty())
+  {
+    return host.trim_end_matches('/').to_string();
+  }
+
+  for key in ["APPFLOWY_BASE_URL", "APPFLOWY_WEB_URL"] {
+    if let Ok(host) = std::env::var(key) {
+      let host = host.trim().trim_end_matches('/');
+      if !host.is_empty() {
+        return host.to_string();
+      }
+    }
+  }
+
+  let scheme = req
+    .headers()
+    .get("X-Forwarded-Proto")
+    .and_then(|h| h.to_str().ok())
+    .unwrap_or("http");
+  let host = req
+    .headers()
+    .get("Host")
+    .and_then(|h| h.to_str().ok())
+    .unwrap_or("localhost");
+
+  format!("{}://{}", scheme, host)
 }

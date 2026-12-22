@@ -36,11 +36,15 @@ docker exec "$BUILDER" bash -c '
   SQLX_OFFLINE=true PROTOC_INCLUDE=/usr/include CARGO_BUILD_JOBS=3 \
   CARGO_NET_GIT_FETCH_WITH_CLI=true CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse \
   cargo build --release --bin appflowy_cloud
+  SQLX_OFFLINE=true PROTOC_INCLUDE=/usr/include CARGO_BUILD_JOBS=3 \
+  CARGO_NET_GIT_FETCH_WITH_CLI=true CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse \
+  cargo build --release -p appflowy-worker --bin appflowy_worker
 '
 
 CTX="$(mktemp -d)"
 trap 'rm -rf "$CTX"' EXIT
 docker cp "$BUILDER:/src/target/release/appflowy_cloud" "$CTX/appflowy_cloud"
+docker cp "$BUILDER:/src/target/release/appflowy_worker" "$CTX/appflowy_worker"
 cp -a "$SERVER_DIR/migrations" "$CTX/migrations"
 cp "$SERVER_DIR/Dockerfile.runtime" "$CTX/Dockerfile"
 docker build -t "$IMAGE" "$CTX"

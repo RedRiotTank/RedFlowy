@@ -5,8 +5,8 @@ RedFlowy can be self-hosted as a small Docker Compose stack:
 - `apps/web` — RedFlowy Web (AGPL-3.0, based on pinned AppFlowy-Web source)
 - `services/server` — RedFlowy Server (AGPL-3.0, based on legacy open-source
   AppFlowy-Cloud) + GoTrue (AppFlowy-IO/auth, MIT)
-- `deploy/compose` — server + web + GoTrue + Postgres + Redis + MinIO + internal
-  nginx
+- `deploy/compose` — server + import worker + web + GoTrue + Postgres + Redis +
+  MinIO + internal nginx
 
 ## Branches
 
@@ -36,6 +36,7 @@ services already wired in `deploy/compose/docker-compose.yml`:
 | --- | --- | --- |
 | `server` | `ghcr.io/redriottank/redflowy-server:latest` | RedFlowy API + WebSocket collaboration server |
 | `web` | `ghcr.io/redriottank/redflowy-web:latest` | RedFlowy Web client (runtime-configured, works on any domain) |
+| `worker` | `ghcr.io/redriottank/redflowy-server:latest` (runs `appflowy_worker`) | Background import worker that processes Notion Markdown+CSV ZIP imports |
 | `gotrue` | `ghcr.io/redriottank/redflowy-gotrue:latest` | Authentication service |
 | `postgres`, `redis`, `minio`, `nginx` | standard open-source images | Database, streams, file storage, internal reverse proxy |
 

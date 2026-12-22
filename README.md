@@ -69,7 +69,7 @@ docker compose --env-file .env up -d
 ```
 
 See [deploy/README.md](deploy/README.md) for the full self-hosting stack
-(server + web + GoTrue + Postgres + Redis + MinIO), source builds, and
+(server + import worker + web + GoTrue + Postgres + Redis + MinIO), source builds, and
 [BUILD.md](BUILD.md) for the Linux desktop build.
 
 ## Building

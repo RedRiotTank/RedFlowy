@@ -243,6 +243,12 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - Added runtime web configuration: `apps/web` loads `/runtime-config.js` (generated at container startup from `APPFLOWY_*` environment variables) with build-time Vite env fallbacks, so the same published web image works on any self-hosted domain without rebuilding. Added the `RedFlowy Release Images` GitHub Actions workflow to build and publish `gotrue`, `server` and `web` images to GHCR (`ghcr.io/redriottank/redflowy-*`) from `main` and version tags.
    - Split deployment workflows by branch: `main` publishes stable GHCR images, `stage` runs the demo/staging deploy workflow, and `develop` is the development branch. Updated Docker Compose defaults to pull the published GHCR images and renamed default self-host volume names away from `*_demo_*` (with local-image override support retained for source builds).
 
+13. **Notion import worker and import fixes (2026-12-23).**
+   - Built and shipped the existing `appflowy_worker` binary inside the RedFlowy server image (`deploy/build-server.sh`, `services/server/Dockerfile.runtime`) and added a `worker` service to `deploy/compose/docker-compose.yml` (reusing the server image with `command: ["appflowy_worker"]`) so Notion import tasks in the Redis `import_task_stream` are actually processed in self-hosted/demo deployments and GHCR images.
+   - Fixed `src/api/data_import.rs` to derive the public host from `APPFLOWY_BASE_URL` / `APPFLOWY_WEB_URL` (or request host headers) instead of defaulting to `https://beta.appflowy.cloud`, and to store the real uploaded file size in `af_import_task` instead of `0`.
+   - Bound the worker metrics listener to `0.0.0.0:4001` for container compatibility and prevented the worker background indexer from running when imports are enabled without AI configuration.
+   - Verified end-to-end on the demo: an uploaded Notion Markdown+CSV export completed through the worker, creating the imported workspace and populated folders/databases.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo
