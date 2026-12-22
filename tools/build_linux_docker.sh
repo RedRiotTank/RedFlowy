@@ -33,7 +33,10 @@ cd /work/frontend
 
 cd /work/frontend/rust-lib
 cp dart-ffi/Cargo.toml /tmp/dart-ffi-Cargo.toml.bak
-trap "cp /tmp/dart-ffi-Cargo.toml.bak dart-ffi/Cargo.toml" EXIT
+restore_cargo_toml() {
+  cp /tmp/dart-ffi-Cargo.toml.bak /work/frontend/rust-lib/dart-ffi/Cargo.toml
+}
+trap restore_cargo_toml EXIT
 sed -i "s/crate-type = \[\"staticlib\"\]/crate-type = [\"cdylib\"]/" dart-ffi/Cargo.toml
 
 if [ "$MODE" = "release" ]; then
@@ -53,6 +56,8 @@ RUSTFLAGS="--cfg tokio_unstable" cargo build $CARGO_FLAGS \
 
 cp "${CARGO_TARGET_DIR:-target}/x86_64-unknown-linux-gnu/${TARGET_PROFILE}/libdart_ffi.so" \
   /work/frontend/appflowy_flutter/linux/flutter/dart_ffi/libdart_ffi.so
+restore_cargo_toml
+trap - EXIT
 
 cd /work/frontend/appflowy_flutter
 flutter build linux $FLUTTER_FLAGS

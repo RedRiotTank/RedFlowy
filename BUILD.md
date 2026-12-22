@@ -62,7 +62,9 @@ cd ..
 # Rust backend (cdylib for Linux)
 cd rust-lib
 cp dart-ffi/Cargo.toml /tmp/dart-ffi-Cargo.toml.bak
-trap 'cp /tmp/dart-ffi-Cargo.toml.bak dart-ffi/Cargo.toml' EXIT
+restore_cargo_toml() { cp /tmp/dart-ffi-Cargo.toml.bak "$1/dart-ffi/Cargo.toml"; }
+RUST_LIB_DIR="$PWD"
+trap 'restore_cargo_toml "$RUST_LIB_DIR"' EXIT
 sed -i 's/crate-type = \["staticlib"\]/crate-type = ["cdylib"]/' dart-ffi/Cargo.toml
 CARGO_MAKE_WORKING_DIRECTORY="$PWD/.." \
 FLUTTER_FLOWY_SDK_PATH=appflowy_flutter/packages/appflowy_backend \
