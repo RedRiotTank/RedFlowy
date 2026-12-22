@@ -2,7 +2,7 @@ import { AUTH_CALLBACK_PATH } from '@/application/session/sign_in';
 import NotFound from '@/components/error/NotFound';
 import LoginAuth from '@/components/login/LoginAuth';
 import PublishPage from '@/pages/PublishPage';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import withAppWrapper from '@/components/main/withAppWrapper';
 
@@ -75,6 +75,18 @@ const AppMain = withAppWrapper(() => {
 });
 
 function App () {
+  useEffect(() => {
+    try {
+      const key = 'redflowy_initial_sync_reload';
+      if (sessionStorage.getItem(key)) {
+        sessionStorage.removeItem(key);
+        const timer = window.setTimeout(() => window.location.reload(), 2500);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   return (
     <BrowserRouter>

@@ -41,6 +41,7 @@ export function withSignIn () {
 }
 
 export function afterAuth () {
+  try { sessionStorage.setItem('redflowy_initial_sync_reload', '1'); } catch { /* ignore */ }
   const redirectTo = getRedirectTo();
   
   clearRedirectTo();
