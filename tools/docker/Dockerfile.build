@@ -1,0 +1,36 @@
+# Reproducible Linux desktop build environment for RedFlowy.
+# Build: docker build -t redflowy-builder:latest -f tools/docker/Dockerfile.build tools/docker
+# Run the build inside the container with the repository mounted at /work.
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl git unzip xz-utils zip rsync file patch \
+    build-essential clang cmake ninja-build pkg-config \
+    libgtk-3-dev libsqlite3-dev libssl-dev libcurl4-openssl-dev \
+    libkeybinder-3.0-dev libnotify-dev libmpv-dev libzstd-dev librocksdb-dev \
+    libclang-dev llvm-dev liblzma-dev libstdc++-12-dev libgomp1 \
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+    libasound2-dev libpulse-dev libudev-dev libjsoncpp-dev librsvg2-dev \
+    patchelf python3 python3-pil sudo xdg-user-dirs protobuf-compiler \
+    libgtk-3-0 libkeybinder-3.0-0 libnotify4 libmpv2 libsqlite3-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -g 1001 builder && useradd -m -u 1001 -g 1001 -s /bin/bash builder
+
+RUN curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.27.4-stable.tar.xz -o /tmp/flutter.tar.xz \
+    && tar -xf /tmp/flutter.tar.xz -C /opt \
+    && rm -f /tmp/flutter.tar.xz \
+    && chown -R builder:builder /opt/flutter
+
+USER builder
+WORKDIR /home/builder
+ENV PATH=/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:/home/builder/.cargo/bin:/home/builder/.pub-cache/bin:$PATH
+
+RUN git config --global --add safe.directory '*' \
+    && flutter config --no-analytics --enable-linux-desktop \
+    && flutter precache --linux \
+    && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.85.0 --profile minimal \
+    && rustup component add rustfmt clippy \
+    && dart pub global activate protoc_plugin 21.1.2

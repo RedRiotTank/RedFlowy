@@ -1,0 +1,33 @@
+display_name: RedFlowy
+icon: linux/packaging/assets/logo.png
+group: Applications/Office
+vendor: RedFlowy
+packager: RedFlowy Contributors
+packagerEmail: albertoplazamontesdm@gmail.com
+license: AGPL-3.0
+url: https://github.com/RedRiotTank/RedFlowy
+
+build_arch: x86_64
+
+keywords:
+  - RedFlowy
+  - Office
+  - Document
+  - Database
+  - Note
+  - Kanban
+  - Note
+
+generic_name: RedFlowy
+
+categories:
+  - Office
+  - Productivity
+
+startup_notify: true
+
+supportedMimeType: x-scheme-handler/appflowy-flutter
+
+requires:
+  - libnotify
+  - keybinder
