@@ -13,6 +13,9 @@ if [ "$MOUNTED_SRC" != "$SERVER_DIR" ]; then
   docker rm -f "$BUILDER" >/dev/null 2>&1 || true
   docker volume create redflowy-server-target >/dev/null
   docker volume create redflowy-server-cargo >/dev/null
+  # Ensure the nested mount point exists owned by the runner user; otherwise
+  # Docker creates it as root on the bind mount and checkout cleanup fails.
+  mkdir -p "$SERVER_DIR/target"
   docker run -d --name "$BUILDER" \
     -v "$SERVER_DIR:/src" \
     -v redflowy-server-target:/src/target \
