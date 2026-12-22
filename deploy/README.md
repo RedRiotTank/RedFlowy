@@ -23,9 +23,31 @@ RedFlowy can be self-hosted as a small Docker Compose stack:
 
 ## Quick start with prebuilt images (recommended)
 
+You do **not** need to build anything. The Compose file references the public
+GHCR images and configures the web client at container startup from the values
+in `.env`.
+
+### What runs
+
+RedFlowy is made of two RedFlowy application images plus the supporting
+services already wired in `deploy/compose/docker-compose.yml`:
+
+| Service | Image | Purpose |
+| --- | --- | --- |
+| `server` | `ghcr.io/redriottank/redflowy-server:latest` | RedFlowy API + WebSocket collaboration server |
+| `web` | `ghcr.io/redriottank/redflowy-web:latest` | RedFlowy Web client (runtime-configured, works on any domain) |
+| `gotrue` | `ghcr.io/redriottank/redflowy-gotrue:latest` | Authentication service |
+| `postgres`, `redis`, `minio`, `nginx` | standard open-source images | Database, streams, file storage, internal reverse proxy |
+
+### Copy-paste install (no repo clone needed)
+
 ```bash
-cd deploy/compose
-cp .env.example .env
+mkdir -p redflowy && cd redflowy
+curl -fsSLO https://raw.githubusercontent.com/RedRiotTank/RedFlowy/main/deploy/compose/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/RedRiotTank/RedFlowy/main/deploy/compose/nginx.conf
+curl -fsSLO https://raw.githubusercontent.com/RedRiotTank/RedFlowy/main/deploy/compose/.env.example
+mv .env.example .env
+# Edit .env: set APPFLOWY_BASE_URL / APPFLOWY_WS_BASE_URL and strong passwords/secrets.
 $EDITOR .env
 # The nginx service joins this external reverse-proxy network; create it once if needed.
 docker network inspect proxy_net >/dev/null 2>&1 || docker network create proxy_net
@@ -33,8 +55,61 @@ docker compose --env-file .env pull
 docker compose --env-file .env up -d
 ```
 
-To pin a stable release, set the image tags explicitly (for example
-`ghcr.io/redriottank/redflowy-server:v0.1.0`) or use the moving `:latest` tag.
+Then point your TLS reverse proxy (Caddy, Traefik, Nginx Proxy Manager, etc.) at
+`redflowy-nginx:80` with WebSocket upgrade enabled and caching disabled.
+
+Or, if you already cloned the repository:
+
+```bash
+cd deploy/compose
+cp .env.example .env
+$EDITOR .env
+docker network inspect proxy_net >/dev/null 2>&1 || docker network create proxy_net
+docker compose --env-file .env pull
+docker compose --env-file .env up -d
+```
+
+To pin a stable release, set the image tags explicitly in `.env` (for example
+`REDFLOWY_SERVER_IMAGE=ghcr.io/redriottank/redflowy-server:v0.1.0`,
+`REDFLOWY_WEB_IMAGE=ghcr.io/redriottank/redflowy-web:v0.1.0`,
+`REDFLOWY_GOTRUE_IMAGE=ghcr.io/redriottank/redflowy-gotrue:v0.1.0`) or use
+the moving `:latest` tag.
+
+### Using the images in your own Compose stack
+
+If you already run Postgres, Redis, MinIO and GoTrue, add the two RedFlowy
+application services to your own Compose file and copy the environment blocks
+for `server` and `web` from `deploy/compose/docker-compose.yml` (the full file is
+the reference configuration):
+
+```yaml
+services:
+  server:
+    image: ghcr.io/redriottank/redflowy-server:latest
+    restart: unless-stopped
+    environment:
+      # Copy the complete `server` environment block from deploy/compose/docker-compose.yml
+      # (database URL, Redis URI, GoTrue/JWT, S3/MinIO, APPFLOWY_BASE_URL, etc.)
+      APPFLOWY_BASE_URL: https://redflowy.example.com
+      # ...
+
+  web:
+    image: ghcr.io/redriottank/redflowy-web:latest
+    restart: unless-stopped
+    environment:
+      APPFLOWY_BASE_URL: https://redflowy.example.com
+      APPFLOWY_GOTRUE_BASE_URL: https://redflowy.example.com/gotrue
+      APPFLOWY_WS_BASE_URL: wss://redflowy.example.com/ws/v2
+    # Put your reverse proxy in front of web:80, and route:
+    # /        -> web:80
+    # /api     -> server:8000
+    # /ws      -> server:8000 (WebSocket upgrade)
+    # /gotrue/ -> gotrue:9999
+```
+
+The web image does not bake the domain into the build: it reads
+`APPFLOWY_BASE_URL`, `APPFLOWY_GOTRUE_BASE_URL` and `APPFLOWY_WS_BASE_URL` from
+its environment at startup, so the same image works on every server/domain.
 
 Set `APPFLOWY_BASE_URL` and `APPFLOWY_WS_BASE_URL` to the public URL where
 RedFlowy will be served (web, API, GoTrue and WebSocket all live under the same
