@@ -8,30 +8,27 @@ BUILDER="redflowy-server-build"
 IMAGE="${REDFLOWY_SERVER_IMAGE:-redflowy-server:local}"
 
 SERVER_DIR="$(readlink -f "$SERVER_DIR")"
-MOUNTED_SRC="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/src"}}{{.Source}}{{end}}{{end}}' "$BUILDER" 2>/dev/null || true)"
-if [ "$MOUNTED_SRC" != "$SERVER_DIR" ]; then
-  docker rm -f "$BUILDER" >/dev/null 2>&1 || true
-  docker volume create redflowy-server-target >/dev/null
-  docker volume create redflowy-server-cargo >/dev/null
-  # Ensure the nested mount point exists owned by the runner user; otherwise
-  # Docker creates it as root on the bind mount and checkout cleanup fails.
-  mkdir -p "$SERVER_DIR/target"
-  docker run -d --name "$BUILDER" \
-    -v "$SERVER_DIR:/src" \
-    -v redflowy-server-target:/src/target \
-    -v redflowy-server-cargo:/usr/local/cargo \
-    -w /src \
-    rust:1.86-bookworm sleep infinity >/dev/null
-  docker exec "$BUILDER" bash -c '
-    set -e
-    apt-get update >/dev/null
-    apt-get install -y --no-install-recommends \
-      build-essential protobuf-compiler libprotobuf-dev lld clang pkg-config \
-      libssl-dev git ca-certificates >/dev/null
-  '
-else
-  docker start "$BUILDER" >/dev/null 2>&1 || true
-fi
+# Always recreate the helper container so it never keeps a stale bind mount
+# after the GitHub Actions workspace is recreated by actions/checkout.
+docker rm -f "$BUILDER" >/dev/null 2>&1 || true
+docker volume create redflowy-server-target >/dev/null
+docker volume create redflowy-server-cargo >/dev/null
+# Ensure the nested mount point exists owned by the runner user; otherwise
+# Docker creates it as root on the bind mount and checkout cleanup fails.
+mkdir -p "$SERVER_DIR/target"
+docker run -d --name "$BUILDER" \
+  -v "$SERVER_DIR:/src" \
+  -v redflowy-server-target:/src/target \
+  -v redflowy-server-cargo:/usr/local/cargo \
+  -w /src \
+  rust:1.86-bookworm sleep infinity >/dev/null
+docker exec "$BUILDER" bash -c '
+  set -e
+  apt-get update >/dev/null
+  apt-get install -y --no-install-recommends \
+    build-essential protobuf-compiler libprotobuf-dev lld clang pkg-config \
+    libssl-dev git ca-certificates >/dev/null
+'
 
 docker exec "$BUILDER" bash -c '
   set -e
