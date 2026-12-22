@@ -43,8 +43,7 @@ services:
       - redflowy_internal
 
   gotrue:
-    image: ${REDFLOWY_GOTRUE_IMAGE:-redflowy-gotrue:local}
-    pull_policy: never
+    image: ${REDFLOWY_GOTRUE_IMAGE:-ghcr.io/redriottank/redflowy-gotrue:latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -87,8 +86,7 @@ services:
       - redflowy_internal
 
   server:
-    image: ${REDFLOWY_SERVER_IMAGE:-redflowy-server:local}
-    pull_policy: never
+    image: ${REDFLOWY_SERVER_IMAGE:-ghcr.io/redriottank/redflowy-server:latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -142,8 +140,7 @@ services:
       - redflowy_internal
 
   web:
-    image: ${REDFLOWY_WEB_IMAGE:-redflowy-web:local}
-    pull_policy: never
+    image: ${REDFLOWY_WEB_IMAGE:-ghcr.io/redriottank/redflowy-web:latest}
     restart: unless-stopped
     environment:
       - APPFLOWY_BASE_URL=${APPFLOWY_BASE_URL:?set APPFLOWY_BASE_URL}
@@ -175,6 +172,6 @@ networks:
 
 volumes:
   redflowy_postgres_data:
-    name: ${REDFLOWY_PG_VOLUME:-redflowy_demo_postgres_data}
+    name: ${REDFLOWY_PG_VOLUME:-redflowy_postgres_data}
   redflowy_minio_data:
-    name: ${REDFLOWY_MINIO_VOLUME:-redflowy_demo_minio_data}
+    name: ${REDFLOWY_MINIO_VOLUME:-redflowy_minio_data}

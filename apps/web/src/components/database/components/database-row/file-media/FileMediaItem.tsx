@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { AF_BASE_URL } from '@/utils/runtime-config';
 import isURL from 'validator/lib/isURL';
 
 import { useDatabaseContext, useReadOnly } from '@/application/database-yjs';
@@ -53,7 +54,7 @@ function FileMediaItem({
 
     const fileId = file.url;
 
-    return import.meta.env.AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
+    return AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
   }, [file.url, workspaceId]);
 
   const [hover, setHover] = useState(false);
@@ -70,7 +71,7 @@ function FileMediaItem({
           }
 
           const fileId = file.url;
-          const newUrl = import.meta.env.AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
+          const newUrl = AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
 
           void openUrl(newUrl, '_blank');
         }

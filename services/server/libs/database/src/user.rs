@@ -144,6 +144,32 @@ pub async fn create_user<'a, E: Executor<'a, Database = Postgres>>(
   Ok(row.workspace_id)
 }
 
+/// Create a lightweight guest user without a personal workspace.
+#[inline]
+#[instrument(level = "trace", skip(executor), err)]
+pub async fn create_guest_user<'a, E: Executor<'a, Database = Postgres>>(
+  executor: E,
+  uid: i64,
+  user_uuid: &Uuid,
+  email: &str,
+  name: &str,
+) -> Result<(), AppError> {
+  let name = if name.is_empty() { email } else { name };
+  sqlx::query(
+    r#"
+    INSERT INTO af_user (uid, uuid, email, name)
+    VALUES ($1, $2, $3, $4)
+    "#,
+  )
+  .bind(uid)
+  .bind(user_uuid)
+  .bind(email)
+  .bind(name)
+  .execute(executor)
+  .await?;
+  Ok(())
+}
+
 #[inline]
 #[instrument(level = "trace", skip(executor), err)]
 pub async fn select_uuid_from_uid<'a, E: Executor<'a, Database = Postgres>>(

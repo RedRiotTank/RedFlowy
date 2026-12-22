@@ -1,4 +1,5 @@
 import { CircularProgress } from '@mui/material';
+import { AF_BASE_URL } from '@/utils/runtime-config';
 import React, { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Element } from 'slate';
@@ -43,7 +44,7 @@ export const ImageBlock = memo(
 
       const fileId = dataUrl;
 
-      return import.meta.env.AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
+      return AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
     }, [dataUrl, workspaceId]);
 
     const containerRef = useRef<HTMLDivElement>(null);

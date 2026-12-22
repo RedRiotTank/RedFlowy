@@ -46,15 +46,31 @@ UPSTREAM.md                Exact upstream revisions, licenses and changes
 BUILD.md                   Build instructions for Linux desktop
 ```
 
-## Live demo
+## Branches and deployments
 
-A browser-accessible demo of the RedFlowy web client + self-hosted server is
-available at <https://demo.redflowy.redriottank.com>. It is rebuilt and
-redeployed automatically on every push to `main` via GitHub Actions.
+- `main` — stable maintenance branch. Pushes publish versioned container images
+  to the GitHub Container Registry (`ghcr.io/redriottank/redflowy-server`,
+  `ghcr.io/redriottank/redflowy-web`, `ghcr.io/redriottank/redflowy-gotrue`).
+- `stage` — pre-release/testing branch. Pushes deploy automatically to the
+  maintainer's staging/demo environment.
+- `develop` — active development branch.
 
-See [deploy/README.md](deploy/README.md) for the self-hosting stack (server +
-web + GoTrue + Postgres + Redis + MinIO) and [BUILD.md](BUILD.md) for the Linux
-desktop build.
+## Self-hosting
+
+The quickest way to run your own RedFlowy instance is with the published
+container images:
+
+```bash
+cd deploy/compose
+cp .env.example .env
+# edit .env with your public URL and passwords/secrets
+docker compose --env-file .env pull
+docker compose --env-file .env up -d
+```
+
+See [deploy/README.md](deploy/README.md) for the full self-hosting stack
+(server + web + GoTrue + Postgres + Redis + MinIO), source builds, and
+[BUILD.md](BUILD.md) for the Linux desktop build.
 
 ## Building
 

@@ -194,23 +194,6 @@
       "data": {
         "delta": [
           {
-            "insert": "Live RedFlowy demo",
-            "attributes": {
-              "href": "https://demo.redflowy.redriottank.com",
-              "bold": true
-            }
-          },
-          {
-            "insert": " - try the web client and self-hosted server."
-          }
-        ]
-      }
-    },
-    {
-      "type": "bulleted_list",
-      "data": {
-        "delta": [
-          {
             "insert": "Self-hosting guide",
             "attributes": {
               "href": "https://github.com/RedRiotTank/RedFlowy/blob/main/deploy/README.md",

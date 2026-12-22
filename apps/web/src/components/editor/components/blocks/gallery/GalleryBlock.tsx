@@ -1,4 +1,5 @@
 import React, { forwardRef, memo, Suspense, useCallback, useMemo, useState } from 'react';
+import { AF_BASE_URL } from '@/utils/runtime-config';
 import { useTranslation } from 'react-i18next';
 import { useReadOnly } from 'slate-react';
 import isURL from 'validator/lib/isURL';
@@ -34,7 +35,7 @@ const GalleryBlock = memo(
         let imageUrl = image.url;
 
         if (!isURL(image.url)) {
-          imageUrl = import.meta.env.AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + image.url;
+          imageUrl = AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + image.url;
         }
 
         const url = new URL(imageUrl);

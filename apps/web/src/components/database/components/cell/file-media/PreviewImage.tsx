@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AF_BASE_URL } from '@/utils/runtime-config';
 import isURL from 'validator/lib/isURL';
 
 import { useDatabaseContext } from '@/application/database-yjs';
@@ -11,7 +12,7 @@ function PreviewImage({ file, onClick }: { file: FileMediaCellDataItem; onClick:
     let fileUrl = file.url;
 
     if (!isURL(file.url)) {
-      fileUrl = import.meta.env.AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + file.url;
+      fileUrl = AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + file.url;
     }
 
     const url = new URL(fileUrl);

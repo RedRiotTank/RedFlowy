@@ -1,4 +1,5 @@
 import { IconButton, Portal, Tooltip } from '@mui/material';
+import { AF_BASE_URL } from '@/utils/runtime-config';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReactZoomPanPinchContentRef, TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
@@ -101,7 +102,7 @@ function GalleryPreview({ images, open, onClose, previewIndex, workspaceId }: Ga
 
     const fileId = images[index].src;
 
-    return import.meta.env.AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
+    return AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
   }, [images, index, workspaceId]);
 
   if (!open) {

@@ -5,7 +5,7 @@ use std::time::Instant;
 use tracing::{event, instrument, trace};
 
 use app_error::AppError;
-use database::user::{create_user, is_user_exist};
+use database::user::{create_guest_user, create_user, is_user_exist};
 use database::workspace::select_workspace;
 use database_entity::dto::AFRole;
 use workspace_template::document::getting_started::GettingStartedTemplate;
@@ -30,9 +30,24 @@ pub async fn verify_token(access_token: &str, state: &AppState) -> Result<bool, 
     .context("acquire transaction to verify token")?;
 
   let is_new = !is_user_exist(txn.deref_mut(), &user_uuid).await?;
+  let is_guest_account = user
+    .email
+    .to_ascii_lowercase()
+    .ends_with("@guest.redflowy.local");
   if is_new {
     let new_uid = state.id_gen.write().await.next_id();
     event!(tracing::Level::INFO, "create new user:{}", new_uid);
+    if is_guest_account {
+      // Lightweight guest sessions should only see workspaces/pages shared with them,
+      // never a personal workspace with template content of its own.
+      create_guest_user(txn.deref_mut(), new_uid, &user_uuid, &user.email, &name).await?;
+      txn
+        .commit()
+        .await
+        .context("fail to commit transaction to verify guest token")?;
+      return Ok(is_new);
+    }
+
     let workspace_id =
       create_user(txn.deref_mut(), new_uid, &user_uuid, &user.email, &name).await?;
     let workspace_row = select_workspace(txn.deref_mut(), &workspace_id).await?;

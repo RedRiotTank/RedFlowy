@@ -14,5 +14,8 @@ FROM nginx:1.25-alpine
 RUN apk add --no-cache tini
 COPY --from=builder /app/dist /usr/share/nginx/html/
 COPY docker/nginx.conf /etc/nginx/nginx.conf
-ENTRYPOINT ["/sbin/tini","--"]
+COPY docker/40-redflowy-runtime-config.sh /usr/local/bin/redflowy-runtime-config.sh
+COPY docker/redflowy-entrypoint.sh /usr/local/bin/redflowy-entrypoint.sh
+RUN chmod +x /usr/local/bin/redflowy-runtime-config.sh /usr/local/bin/redflowy-entrypoint.sh
+ENTRYPOINT ["/sbin/tini","--","/usr/local/bin/redflowy-entrypoint.sh"]
 CMD ["nginx","-g","daemon off;"]

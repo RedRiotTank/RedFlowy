@@ -1,12 +1,12 @@
-name: RedFlowy Web Demo
+name: RedFlowy Stage Demo Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [stage]
   workflow_dispatch:
 
 concurrency:
-  group: redflowy-web-demo
+  group: redflowy-stage-demo
   cancel-in-progress: false
 
 permissions:
@@ -20,5 +20,5 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build and redeploy server + web demo
+      - name: Build and redeploy server + web (stage demo)
         run: /opt/compose/redflowy-demo/deploy-web.sh "$GITHUB_WORKSPACE" "$GITHUB_SHA"

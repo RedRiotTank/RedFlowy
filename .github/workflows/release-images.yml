@@ -1,0 +1,85 @@
+name: RedFlowy Release Images
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: redflowy-release-images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: [self-hosted, linux, x64, redflowy]
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image names and tags
+        id: meta
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "prefix=ghcr.io/${owner}" >> "$GITHUB_OUTPUT"
+          short_sha="${GITHUB_SHA::7}"
+          tags=()
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            tags+=("latest" "${version}" "${version%.*}" "sha-${short_sha}")
+          else
+            tags+=("latest" "main" "sha-${short_sha}")
+          fi
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "${tags[@]}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build GoTrue image
+        run: |
+          docker build \
+            -f services/server/docker/gotrue/Dockerfile \
+            -t redflowy-gotrue:local \
+            services/server/docker/gotrue
+
+      - name: Build server image
+        run: ./deploy/build-server.sh
+
+      - name: Build web image (runtime-configured)
+        run: |
+          docker build \
+            -f apps/web/Dockerfile.redflowy \
+            --build-arg VERSION="${GITHUB_REF_NAME:-main}" \
+            -t redflowy-web:local \
+            apps/web
+
+      - name: Tag and push images to GHCR
+        env:
+          IMAGE_PREFIX: ${{ steps.meta.outputs.prefix }}
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            for service in gotrue server web; do
+              source_image="redflowy-${service}:local"
+              target_image="${IMAGE_PREFIX}/redflowy-${service}:${tag}"
+              echo "Pushing ${target_image}"
+              docker tag "${source_image}" "${target_image}"
+              docker push "${target_image}"
+            done
+          done <<< "${IMAGE_TAGS}"

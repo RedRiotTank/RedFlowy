@@ -1,4 +1,5 @@
 import isURL from 'validator/lib/isURL';
+import { AF_BASE_URL } from '@/utils/runtime-config';
 
 import { useDatabaseContext } from '@/application/database-yjs';
 import { FileMediaCellDataItem } from '@/application/database-yjs/cell.type';
@@ -25,7 +26,7 @@ function UnPreviewFile({ file }: { file: FileMediaCellDataItem }) {
             }
 
             const fileId = file.url;
-            const newUrl = import.meta.env.AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
+            const newUrl = AF_BASE_URL + '/api/file_storage/' + workspaceId + '/v1/blob/' + fileId;
 
             void openUrl(newUrl, '_blank');
           }}

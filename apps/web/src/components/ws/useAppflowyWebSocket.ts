@@ -4,8 +4,9 @@ import useWebSocket from 'react-use-websocket';
 
 import { getTokenParsed } from '@/application/session/token';
 import { messages } from '@/proto/messages';
+import { AF_WS_V2_URL } from '@/utils/runtime-config';
 
-const wsURL = import.meta.env.AF_WS_V2_URL || 'ws://localhost:8000/ws/v2';
+const wsURL = AF_WS_V2_URL;
 
 // WebSocket close code enum
 enum CloseCode {

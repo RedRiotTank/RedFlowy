@@ -1,10 +1,11 @@
 import { User } from '@/application/types';
 import { AFService, AFServiceConfig } from '@/application/services/services.type';
+import { AF_BASE_URL, AF_GOTRUE_URL, AF_WS_URL } from '@/utils/runtime-config';
 import { createContext, useContext } from 'react';
 
-const baseURL = import.meta.env.AF_BASE_URL || 'https://test.appflowy.cloud';
-const gotrueURL = import.meta.env.AF_GOTRUE_URL || 'https://test.appflowy.cloud/gotrue';
-const wsURL = import.meta.env.AF_WS_URL || 'wss://test.appflowy.cloud/ws/v1';
+const baseURL = AF_BASE_URL;
+const gotrueURL = AF_GOTRUE_URL;
+const wsURL = AF_WS_URL;
 
 export const defaultConfig: AFServiceConfig = {
   cloudConfig: {

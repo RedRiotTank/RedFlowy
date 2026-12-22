@@ -11,7 +11,7 @@ import { APP_EVENTS } from '@/application/constants';
 import { FieldType } from '@/application/database-yjs';
 import { getCellDataText } from '@/application/database-yjs/cell.parse';
 import { openCollabDB } from '@/application/db';
-import { invalidToken } from '@/application/session/token';
+import { getTokenParsed, invalidToken } from '@/application/session/token';
 import {
   AppendBreadcrumb,
   CreateFolderViewPayload,
@@ -106,6 +106,21 @@ export interface AppContextType {
   checkIfRowDocumentExists?: (databaseId: string, rowIds: string[]) => Promise<void>;
 }
 
+const isGuestSession = () => {
+  try {
+    if (localStorage.getItem('redflowy_guest_account_v1')) return true;
+  } catch {
+    // ignore storage errors
+  }
+
+  return Boolean(getTokenParsed()?.user?.email?.toLowerCase().endsWith('@guest.redflowy.local'));
+};
+
+const endGuestSession = () => {
+  invalidToken();
+  window.location.assign('/login');
+};
+
 const USER_NO_ACCESS_CODE = [1024, 1012];
 
 export const AppContext = createContext<AppContextType | null>(null);
@@ -183,6 +198,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     if (!permissionChanged) return;
 
     // The server revoked access (removed from the workspace or from a shared page).
+    // Lightweight guest sessions end here instead of falling into an unrelated workspace.
+    if (isGuestSession()) {
+      endGuestSession();
+      return;
+    }
+
     // Reload from the workspace entry point so stale data is dropped immediately.
     window.location.assign('/app');
   }, [webSocket.lastMessage]);
@@ -482,6 +503,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       return res;
     } catch (e) {
       console.error(e);
+      if (isGuestSession()) {
+        endGuestSession();
+      }
     }
   }, [service]);
 
