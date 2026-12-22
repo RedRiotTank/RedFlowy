@@ -19,6 +19,7 @@ docker run --rm \
   -v redflowy-builder-home:/home/builder \
   -w /work \
   -e CARGO_TARGET_DIR=/home/builder/target \
+  -e CARGO_BUILD_JOBS=2 \
   -e TERM=xterm \
   "$IMAGE" bash -c '
 set -euo pipefail
