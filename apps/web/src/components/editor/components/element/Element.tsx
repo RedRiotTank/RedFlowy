@@ -178,7 +178,8 @@ export const Element = ({
         flexGrow: ratio ? ratio * 1000 : 500,
         flexBasis: 0,
         flexShrink: 0,
-        overflowX: 'hidden',
+        minWidth: 0,
+        overflowX: 'visible',
       });
     }
 
@@ -214,6 +215,7 @@ export const Element = ({
       Object.assign(properties, {
         display: 'flex',
         width: '100%',
+        minWidth: 0,
       });
     }
 

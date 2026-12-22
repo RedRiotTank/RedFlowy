@@ -44,6 +44,7 @@ import {
   GenerateAITranslateRowPayload,
   PublishViewPayload,
   QuickNoteEditorData,
+  ShareAccessLevel,
   SubscriptionInterval,
   SubscriptionPlan,
   Types,

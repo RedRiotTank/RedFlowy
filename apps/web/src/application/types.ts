@@ -873,6 +873,10 @@ export interface ViewExtra {
     type: CoverType;
     value: string;
   };
+  document_width?: {
+    mode?: 'default' | 'full' | 'custom';
+    width?: number;
+  };
 }
 
 export interface View {

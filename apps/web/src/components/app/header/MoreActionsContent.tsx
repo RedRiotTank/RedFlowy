@@ -10,8 +10,9 @@ import { findView } from '@/components/_shared/outline/utils';
 import { useAppOverlayContext } from '@/components/app/app-overlay/AppOverlayContext';
 import { useAppHandlers, useAppOutline, useAppView, useCurrentWorkspaceId } from '@/components/app/app.hooks';
 import MovePagePopover from '@/components/app/view-actions/MovePagePopover';
+import PageWidthSettings from '@/components/app/header/PageWidthSettings';
 import { useService } from '@/components/main/app.hooks';
-import { DropdownMenuGroup, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Progress } from '@/components/ui/progress';
 
 
@@ -69,6 +70,12 @@ function MoreActionsContent ({ itemClicked, viewId }: {
           setContainer(el);
         }}
       />
+      {view && layout === ViewLayout.Document && (
+        <>
+          <PageWidthSettings view={view} />
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuItem
         className={`${layout === ViewLayout.AIChat ? 'hidden' : ''}`}
         onSelect={handleDuplicateClick}

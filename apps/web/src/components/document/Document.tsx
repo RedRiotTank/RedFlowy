@@ -15,6 +15,11 @@ import { Editor } from '@/components/editor';
 import { useCurrentUser, useService } from '@/components/main/app.hooks';
 import ViewMetaPreview from '@/components/view-meta/ViewMetaPreview';
 import EditorSkeleton from '@/components/_shared/skeleton/EditorSkeleton';
+import {
+  DEFAULT_DOCUMENT_WIDTH,
+  getDocumentContentWidth,
+  getDocumentWidthSetting,
+} from '@/utils/document-width';
 
 export type DocumentProps = ViewComponentProps & {
   onEditorConnected?: (editor: YjsEditor) => void;
@@ -135,6 +140,11 @@ export const Document = (props: DocumentProps) => {
 
   if (!document || !viewMeta.viewId) return null;
 
+  const widthSetting = getDocumentWidthSetting(viewMeta.extra);
+  const contentWidth = getDocumentContentWidth(widthSetting);
+  const isFullWidth = contentWidth === 'full';
+  const titleMaxWidth = isFullWidth ? undefined : contentWidth || DEFAULT_DOCUMENT_WIDTH;
+
   return (
     <div ref={ref} className={'flex h-full w-full flex-col items-center'}>
       <ViewMetaPreview
@@ -142,7 +152,7 @@ export const Document = (props: DocumentProps) => {
         readOnly={readOnly}
         updatePage={updatePage}
         onEnter={readOnly ? undefined : handleEnter}
-        maxWidth={952}
+        maxWidth={titleMaxWidth}
         uploadFile={uploadFile}
         onFocus={handleBlur}
       />
@@ -158,6 +168,8 @@ export const Document = (props: DocumentProps) => {
             onSelectionChange={handleSyncCursor}
             awareness={awareness}
             {...props}
+            fullWidth={isFullWidth}
+            contentWidth={contentWidth}
           />
         </div>
       </Suspense>

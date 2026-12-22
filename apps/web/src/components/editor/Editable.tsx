@@ -18,14 +18,19 @@ import { useEditorContext } from '@/components/editor/EditorContext';
 import { useShortcuts } from '@/components/editor/shortcut.hooks';
 import { ElementFallbackRender } from '@/components/error/ElementFallbackRender';
 import { cn } from '@/lib/utils';
+import { DEFAULT_DOCUMENT_WIDTH } from '@/utils/document-width';
 
 import { Element } from './components/element';
 
 const EditorOverlay = lazy(() => import('@/components/editor/EditorOverlay'));
 
 const EditorEditable = () => {
-  const { readOnly, decorateState, viewId, workspaceId, fullWidth } = useEditorContext();
+  const { readOnly, decorateState, viewId, workspaceId, fullWidth, contentWidth } = useEditorContext();
   const editor = useSlate();
+  const resolvedContentWidth = contentWidth ?? (fullWidth ? 'full' : DEFAULT_DOCUMENT_WIDTH);
+  const isFullWidth = resolvedContentWidth === 'full';
+  const contentWidthClassName = isFullWidth ? 'w-full' : 'max-w-full';
+  const contentWidthStyle = isFullWidth ? undefined : { width: `${resolvedContentWidth}px` };
 
   const codeDecorate = useDecorate(editor);
 
@@ -131,9 +136,10 @@ const EditorEditable = () => {
                 return [...codeDecoration, ...decoration];
               }}
               id={`editor-${viewId}`}
+              style={contentWidthStyle}
               className={cn(
-                'custom-caret min-w-0 max-w-full scroll-mb-[100px] scroll-mt-[300px] px-24 pb-56 outline-none focus:outline-none max-sm:px-6',
-                fullWidth ? 'w-full' : 'w-[952px]'
+                'custom-caret min-w-0 scroll-mb-[100px] scroll-mt-[300px] px-24 pb-56 outline-none focus:outline-none max-sm:px-6',
+                contentWidthClassName
               )}
               renderLeaf={Leaf}
               renderElement={renderElement}
@@ -157,7 +163,8 @@ const EditorEditable = () => {
 
           <div className={cn('pointer-events-none absolute left-0 right-0 top-0 flex h-full justify-center')}>
             <div
-              className={cn(fullWidth ? 'w-full' : 'w-[952px]', 'relative h-full min-w-0 max-w-full px-24 max-sm:px-6')}
+              style={contentWidthStyle}
+              className={cn(contentWidthClassName, 'relative h-full min-w-0 px-24 max-sm:px-6')}
             >
               <ErrorBoundary fallback={null}>
                 <RemoteSelectionsLayer editor={editor} />

@@ -181,6 +181,21 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
      open-source AGPL/MPL/MIT components listed above; no proprietary or
      commercial AppFlowy code was used.
 
+9. **Document width and resizable column layouts (2026-12-22).**
+   - Added a per-page **Page width** setting in the document actions menu
+     (`PageWidthSettings` + `src/utils/document-width.ts`) persisted in the
+     existing view `extra.document_width` field: default (952px), **Full width**
+     or **Custom** width (360–2400px, slider + exact px input). The editor,
+     title and remote-selection overlay adapt to the selected width, and the
+     setting is stored server-side with the page so every collaborator sees it.
+   - Implemented Notion-style column layouts in the web editor: slash-menu
+     items to insert 2, 3 or 4 columns; **Move left** / **Move right** actions
+     in the block menu to turn a block and its neighbour into side-by-side
+     columns, move blocks between existing columns, create a new column to the
+     right, or move a block out of the columns; and draggable column resize
+     handles between columns that persist the column `ratio` values in the
+     collaborative Yjs document (shared and synced in real time).
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

@@ -27,30 +27,328 @@ import {
 } from '@/application/slate-yjs/utils/editor';
 import { findNearestValidSelection, isValidSelection } from '@/application/slate-yjs/utils/transformSelection';
 import {
+  createBlock,
   dataStringTOJson,
   deepCopyBlock,
   deleteBlock,
   executeOperations,
   getBlock,
   getBlockIndex,
+  getChildrenArray,
+  getPageId,
   getParent,
   getPreviousSiblingBlock,
+  getText,
   indentBlock,
   liftBlock,
+  moveNode,
   turnToBlock,
   updateBlockParent,
 } from '@/application/slate-yjs/utils/yjs';
 import {
   BlockData,
   BlockType,
+  ColumnNodeData,
   Mention,
   MentionType,
   TodoListBlockData,
   ToggleListBlockData,
+  YBlock,
   YjsEditorKey,
+  YSharedRoot,
 } from '@/application/types';
 import { EditorInlineAttributes } from '@/slate-editor';
 import { renderDate } from '@/utils/time';
+
+function selectBlockById(editor: YjsEditor, blockId: string, position: 'start' | 'end' = 'start') {
+  try {
+    const entry = findSlateEntryByBlockId(editor, blockId);
+
+    if (!entry) return;
+    const [, path] = entry;
+
+    ReactEditor.focus(editor);
+    Transforms.select(editor, position === 'start' ? editor.start(path) : editor.end(path));
+  } catch (e) {
+    // Selection may be stale after structural moves.
+  }
+}
+
+function isColumnMovableType(type: BlockType) {
+  return ![
+    BlockType.Page,
+    BlockType.ColumnsBlock,
+    BlockType.ColumnBlock,
+    BlockType.TableBlock,
+    BlockType.TableCell,
+    BlockType.SimpleTableBlock,
+    BlockType.SimpleTableRowBlock,
+    BlockType.SimpleTableCellBlock,
+  ].includes(type);
+}
+
+function isUnsupportedColumnParentType(type: BlockType) {
+  return [
+    BlockType.ColumnsBlock,
+    BlockType.TableBlock,
+    BlockType.TableCell,
+    BlockType.SimpleTableBlock,
+    BlockType.SimpleTableRowBlock,
+    BlockType.SimpleTableCellBlock,
+  ].includes(type);
+}
+
+function createBlockWithParent(
+  sharedRoot: YSharedRoot,
+  parent: YBlock,
+  index: number,
+  ty: BlockType,
+  data: object
+): string {
+  const block = createBlock(sharedRoot, { ty, data });
+
+  updateBlockParent(sharedRoot, block, parent, index);
+  return block.get(YjsEditorKey.block_id) as string;
+}
+
+function updateColumnRatio(sharedRoot: YSharedRoot, columnId: string, ratio: number) {
+  const block = getBlock(columnId, sharedRoot);
+
+  if (!block) return;
+  const data = dataStringTOJson(block.get(YjsEditorKey.block_data)) as ColumnNodeData;
+  const clamped = Math.min(0.98, Math.max(0.02, ratio));
+
+  block.set(YjsEditorKey.block_data, JSON.stringify({ ...data, ratio: clamped }));
+}
+
+function isBlockTextEmpty(sharedRoot: YSharedRoot, blockId: string) {
+  const block = getBlock(blockId, sharedRoot);
+
+  if (!block) return false;
+  const type = block.get(YjsEditorKey.block_type) as BlockType;
+
+  if (
+    [
+      BlockType.ColumnsBlock,
+      BlockType.ColumnBlock,
+      BlockType.TableBlock,
+      BlockType.TableCell,
+      BlockType.SimpleTableBlock,
+      BlockType.SimpleTableRowBlock,
+      BlockType.SimpleTableCellBlock,
+    ].includes(type)
+  ) {
+    return false;
+  }
+
+  const textId = block.get(YjsEditorKey.block_external_id);
+
+  if (!textId) return false;
+  const text = getText(textId, sharedRoot);
+
+  return !text || text.length === 0;
+}
+
+function isBlockEmptyParagraph(sharedRoot: YSharedRoot, blockId: string) {
+  const block = getBlock(blockId, sharedRoot);
+
+  if (!block) return false;
+  return block.get(YjsEditorKey.block_type) === BlockType.Paragraph && isBlockTextEmpty(sharedRoot, blockId);
+}
+
+function wrapBlocksInColumns(
+  editor: YjsEditor,
+  items: { blockId: string | null }[],
+  parentId: string,
+  insertIndex: number,
+  selectedSourceBlockId?: string
+): string | null {
+  const sharedRoot = getSharedRoot(editor);
+  const columnCount = items.length;
+  let columnsBlockId: string | undefined;
+
+  executeOperations(
+    sharedRoot,
+    [
+      () => {
+        const parent = getBlock(parentId, sharedRoot);
+
+        if (!parent) return;
+        columnsBlockId = createBlockWithParent(sharedRoot, parent, insertIndex, BlockType.ColumnsBlock, {});
+      },
+    ],
+    'createColumnsBlock'
+  );
+
+  if (!columnsBlockId) return null;
+
+  const columnIds: string[] = [];
+  const placeholderIds: string[] = [];
+
+  executeOperations(
+    sharedRoot,
+    [
+      () => {
+        const columnsBlock = getBlock(columnsBlockId as string, sharedRoot);
+
+        if (!columnsBlock) return;
+        items.forEach((_, index) => {
+          const columnId = createBlockWithParent(sharedRoot, columnsBlock, index, BlockType.ColumnBlock, {
+            ratio: 1 / columnCount,
+          });
+
+          columnIds.push(columnId);
+          const columnBlock = getBlock(columnId, sharedRoot);
+
+          if (columnBlock) {
+            placeholderIds.push(
+              createBlockWithParent(sharedRoot, columnBlock, 0, BlockType.Paragraph, {})
+            );
+          } else {
+            placeholderIds.push('');
+          }
+        });
+      },
+    ],
+    'createColumnsBlockChildren'
+  );
+
+  const copiedBySource = new Map<string, string>();
+
+  executeOperations(
+    sharedRoot,
+    [
+      () => {
+        items.forEach((item, index) => {
+          if (!item.blockId) return;
+          const source = getBlock(item.blockId, sharedRoot);
+          const column = getBlock(columnIds[index], sharedRoot);
+
+          if (!source || !column) return;
+          const copyId = deepCopyBlock(sharedRoot, source);
+
+          if (!copyId) return;
+          const copy = getBlock(copyId, sharedRoot);
+
+          if (!copy) return;
+          updateBlockParent(sharedRoot, copy, column, 0);
+          copiedBySource.set(item.blockId, copyId);
+        });
+      },
+    ],
+    'copyBlocksIntoColumns'
+  );
+
+  executeOperations(
+    sharedRoot,
+    [
+      () => {
+        items.forEach((item, index) => {
+          if (!item.blockId) return;
+          const placeholderId = placeholderIds[index];
+
+          if (placeholderId && getBlock(placeholderId, sharedRoot)) {
+            deleteBlock(sharedRoot, placeholderId);
+          }
+        });
+        items.forEach((item) => {
+          if (item.blockId && getBlock(item.blockId, sharedRoot)) {
+            deleteBlock(sharedRoot, item.blockId);
+          }
+        });
+      },
+    ],
+    'cleanupColumnsPlaceholders'
+  );
+
+  const selectedNewId = selectedSourceBlockId ? copiedBySource.get(selectedSourceBlockId) : undefined;
+
+  if (selectedNewId) {
+    selectBlockById(editor, selectedNewId);
+  }
+
+  return selectedNewId || null;
+}
+
+function moveBlockIntoColumn(editor: YjsEditor, blockId: string, targetColumnId: string): string | null {
+  const sharedRoot = getSharedRoot(editor);
+  const targetColumn = getBlock(targetColumnId, sharedRoot);
+
+  if (!targetColumn) return null;
+  const targetChildren = getChildrenArray(targetColumn.get(YjsEditorKey.block_children), sharedRoot)?.toArray() ?? [];
+  const placeholderId =
+    targetChildren.length === 1 && isBlockEmptyParagraph(sharedRoot, targetChildren[0]) ? targetChildren[0] : undefined;
+  const insertIndex = targetChildren.length;
+  let newBlockId: string | null = null;
+
+  executeOperations(
+    sharedRoot,
+    [
+      () => {
+        const source = getBlock(blockId, sharedRoot);
+        const target = getBlock(targetColumnId, sharedRoot);
+
+        if (!source || !target) return;
+        newBlockId = moveNode(sharedRoot, source, target, insertIndex) || null;
+      },
+    ],
+    'moveBlockIntoColumn'
+  );
+
+  if (placeholderId && getBlock(placeholderId, sharedRoot)) {
+    executeOperations(
+      sharedRoot,
+      [
+        () => {
+          if (getBlock(placeholderId, sharedRoot)) {
+            deleteBlock(sharedRoot, placeholderId);
+          }
+        },
+      ],
+      'removeColumnPlaceholder'
+    );
+  }
+
+  if (newBlockId) {
+    const entry = findSlateEntryByBlockId(editor, newBlockId);
+
+    if (entry) {
+      selectBlockById(editor, newBlockId);
+    }
+  }
+
+  return newBlockId;
+}
+
+function moveBlockOutOfColumns(
+  editor: YjsEditor,
+  blockId: string,
+  targetParentId: string,
+  targetIndex: number
+): string | null {
+  const sharedRoot = getSharedRoot(editor);
+  let newBlockId: string | null = null;
+
+  executeOperations(
+    sharedRoot,
+    [
+      () => {
+        const source = getBlock(blockId, sharedRoot);
+        const target = getBlock(targetParentId, sharedRoot);
+
+        if (!source || !target) return;
+        newBlockId = moveNode(sharedRoot, source, target, targetIndex) || null;
+      },
+    ],
+    'moveBlockOutOfColumns'
+  );
+
+  if (newBlockId) {
+    selectBlockById(editor, newBlockId);
+  }
+
+  return newBlockId;
+}
 
 export const CustomEditor = {
   getEditorContent(editor: YjsEditor) {
@@ -436,6 +734,340 @@ export const CustomEditor = {
         console.warn('❌ Could not establish any valid selection after tab operation');
       }
     }
+  },
+
+  addColumnsBlock(editor: YjsEditor, columnCount: number) {
+    const sharedRoot = getSharedRoot(editor);
+    const count = Math.max(2, Math.min(4, Math.floor(columnCount)));
+    let currentBlockId: string | undefined;
+    let currentParentId: string | undefined;
+    let currentIndex = -1;
+    let canReplaceCurrent = false;
+    const selection = editor.selection;
+
+    if (selection) {
+      try {
+        const entry = getBlockEntry(editor, selection.anchor);
+
+        if (entry) {
+          currentBlockId = entry[0].blockId as string;
+          const block = getBlock(currentBlockId, sharedRoot);
+
+          if (block) {
+            currentParentId = block.get(YjsEditorKey.block_parent) as string;
+            currentIndex = getBlockIndex(currentBlockId, sharedRoot);
+            canReplaceCurrent = isBlockTextEmpty(sharedRoot, currentBlockId);
+          }
+        }
+      } catch (e) {
+        // no active block
+      }
+    }
+
+    let parentId = currentParentId;
+    let insertIndex = currentIndex;
+
+    if (!parentId || currentIndex < 0) {
+      parentId = getPageId(sharedRoot);
+      const page = getBlock(parentId, sharedRoot);
+
+      if (!page) return;
+      insertIndex = getChildrenArray(page.get(YjsEditorKey.block_children), sharedRoot)?.length ?? 0;
+    } else if (!canReplaceCurrent) {
+      insertIndex = currentIndex + 1;
+    }
+
+    if (!parentId) return;
+
+    let columnsBlockId: string | undefined;
+
+    executeOperations(
+      sharedRoot,
+      [
+        () => {
+          const parent = getBlock(parentId as string, sharedRoot);
+
+          if (!parent) return;
+          columnsBlockId = createBlockWithParent(
+            sharedRoot,
+            parent,
+            Math.max(0, insertIndex),
+            BlockType.ColumnsBlock,
+            {}
+          );
+        },
+      ],
+      'addColumnsBlock'
+    );
+
+    if (!columnsBlockId) return;
+
+    let firstParagraphId: string | undefined;
+
+    executeOperations(
+      sharedRoot,
+      [
+        () => {
+          const columnsBlock = getBlock(columnsBlockId as string, sharedRoot);
+
+          if (!columnsBlock) return;
+          for (let i = 0; i < count; i++) {
+            const columnId = createBlockWithParent(sharedRoot, columnsBlock, i, BlockType.ColumnBlock, {
+              ratio: 1 / count,
+            });
+            const columnBlock = getBlock(columnId, sharedRoot);
+
+            if (!columnBlock) continue;
+            const paragraphId = createBlockWithParent(sharedRoot, columnBlock, 0, BlockType.Paragraph, {});
+
+            if (i === 0) {
+              firstParagraphId = paragraphId;
+            }
+          }
+        },
+      ],
+      'addColumnsBlockChildren'
+    );
+
+    if (canReplaceCurrent && currentBlockId) {
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            if (getBlock(currentBlockId as string, sharedRoot)) {
+              deleteBlock(sharedRoot, currentBlockId as string);
+            }
+          },
+        ],
+        'replaceWithColumnsBlock'
+      );
+    }
+
+    if (firstParagraphId) {
+      selectBlockById(editor, firstParagraphId);
+    }
+  },
+
+  ensureColumnRatios(editor: YjsEditor, columnsBlockId: string) {
+    const sharedRoot = getSharedRoot(editor);
+    const columnsBlock = getBlock(columnsBlockId, sharedRoot);
+
+    if (!columnsBlock || columnsBlock.get(YjsEditorKey.block_type) !== BlockType.ColumnsBlock) return;
+    const childrenArray = getChildrenArray(columnsBlock.get(YjsEditorKey.block_children), sharedRoot);
+
+    if (!childrenArray) return;
+    const columnIds = childrenArray.toArray();
+
+    if (columnIds.length === 0) return;
+    const ratios = columnIds.map((columnId) => {
+      const column = getBlock(columnId, sharedRoot);
+
+      if (!column) return 0;
+      const data = dataStringTOJson(column.get(YjsEditorKey.block_data)) as ColumnNodeData;
+      const ratio = Number(data.ratio);
+
+      return Number.isFinite(ratio) && ratio > 0 ? ratio : 0;
+    });
+    const needsUpdate = ratios.some((ratio) => ratio <= 0);
+
+    if (!needsUpdate) return;
+
+    executeOperations(
+      sharedRoot,
+      [
+        () => {
+          columnIds.forEach((columnId) => {
+            updateColumnRatio(sharedRoot, columnId, 1 / columnIds.length);
+          });
+        },
+      ],
+      'ensureColumnRatios'
+    );
+  },
+
+  setColumnRatios(editor: YjsEditor, updates: { columnId: string; ratio: number }[]) {
+    if (updates.length === 0) return;
+    const sharedRoot = getSharedRoot(editor);
+
+    executeOperations(
+      sharedRoot,
+      updates.map((update) => () => {
+        updateColumnRatio(sharedRoot, update.columnId, update.ratio);
+      }),
+      'setColumnRatios'
+    );
+  },
+
+  moveBlockHorizontally(editor: YjsEditor, blockId: string, direction: 'left' | 'right') {
+    const sharedRoot = getSharedRoot(editor);
+    const block = getBlock(blockId, sharedRoot);
+
+    if (!block) return;
+    const type = block.get(YjsEditorKey.block_type) as BlockType;
+
+    if (!isColumnMovableType(type)) return;
+    const parentId = block.get(YjsEditorKey.block_parent) as string;
+    const parent = getBlock(parentId, sharedRoot);
+
+    if (!parent) return;
+    const parentType = parent.get(YjsEditorKey.block_type) as BlockType;
+
+    if (isUnsupportedColumnParentType(parentType)) return;
+
+    if (parentType === BlockType.ColumnBlock) {
+      const columnsId = parent.get(YjsEditorKey.block_parent) as string;
+      const columnsBlock = getBlock(columnsId, sharedRoot);
+
+      if (!columnsBlock || columnsBlock.get(YjsEditorKey.block_type) !== BlockType.ColumnsBlock) return;
+      const columnsChildren = getChildrenArray(columnsBlock.get(YjsEditorKey.block_children), sharedRoot);
+
+      if (!columnsChildren) return;
+      const columnIds = columnsChildren.toArray();
+      const columnIndex = columnIds.indexOf(parentId);
+
+      if (columnIndex === -1) return;
+
+      if (direction === 'left') {
+        if (columnIndex > 0) {
+          moveBlockIntoColumn(editor, blockId, columnIds[columnIndex - 1]);
+          return;
+        }
+        const columnsParentId = columnsBlock.get(YjsEditorKey.block_parent) as string;
+        const columnsParent = getBlock(columnsParentId, sharedRoot);
+
+        if (!columnsParent) return;
+        const columnsIndex = getBlockIndex(columnsId, sharedRoot);
+
+        moveBlockOutOfColumns(editor, blockId, columnsParentId, columnsIndex);
+        return;
+      }
+
+      if (columnIndex < columnIds.length - 1) {
+        moveBlockIntoColumn(editor, blockId, columnIds[columnIndex + 1]);
+        return;
+      }
+
+      const currentColumnChildren = getChildrenArray(parent.get(YjsEditorKey.block_children), sharedRoot)?.toArray() ?? [];
+
+      if (currentColumnChildren.length > 1) {
+        const currentCount = columnIds.length;
+        let newColumnId: string | undefined;
+
+        executeOperations(
+          sharedRoot,
+          [
+            () => {
+              const columns = getBlock(columnsId, sharedRoot);
+
+              if (!columns) return;
+              columnIds.forEach((columnId) => {
+                const column = getBlock(columnId, sharedRoot);
+
+                if (!column) return;
+                const data = dataStringTOJson(column.get(YjsEditorKey.block_data)) as ColumnNodeData;
+                const oldRatio = Number(data.ratio) > 0 ? Number(data.ratio) : 1 / currentCount;
+
+                updateColumnRatio(sharedRoot, columnId, oldRatio * (currentCount / (currentCount + 1)));
+              });
+              const newColumn = createBlock(sharedRoot, {
+                ty: BlockType.ColumnBlock,
+                data: { ratio: 1 / (currentCount + 1) },
+              });
+
+              newColumnId = newColumn.get(YjsEditorKey.block_id) as string;
+              updateBlockParent(sharedRoot, newColumn, columns, currentCount);
+            },
+          ],
+          'addColumnToRight'
+        );
+
+        if (newColumnId) {
+          let movedBlockId: string | null = null;
+
+          executeOperations(
+            sharedRoot,
+            [
+              () => {
+                const source = getBlock(blockId, sharedRoot);
+                const target = getBlock(newColumnId as string, sharedRoot);
+
+                if (!source || !target) return;
+                movedBlockId = moveNode(sharedRoot, source, target, 0) || null;
+              },
+            ],
+            'moveBlockIntoNewRightColumn'
+          );
+
+          if (movedBlockId) {
+            selectBlockById(editor, movedBlockId);
+          }
+        }
+        return;
+      }
+
+      const columnsParentId = columnsBlock.get(YjsEditorKey.block_parent) as string;
+      const columnsParent = getBlock(columnsParentId, sharedRoot);
+
+      if (!columnsParent) return;
+      const columnsIndex = getBlockIndex(columnsId, sharedRoot);
+
+      moveBlockOutOfColumns(editor, blockId, columnsParentId, columnsIndex + 1);
+      return;
+    }
+
+    const parentChildren = getChildrenArray(parent.get(YjsEditorKey.block_children), sharedRoot)?.toArray() ?? [];
+    const index = parentChildren.indexOf(blockId);
+
+    if (index === -1) return;
+
+    if (direction === 'left') {
+      const nextSiblingId = parentChildren[index + 1];
+
+      if (nextSiblingId) {
+        const nextSibling = getBlock(nextSiblingId, sharedRoot);
+        const nextType = nextSibling?.get(YjsEditorKey.block_type) as BlockType;
+
+        if (nextSibling && nextType === BlockType.ColumnsBlock) {
+          const columnIds = getChildrenArray(nextSibling.get(YjsEditorKey.block_children), sharedRoot)?.toArray() ?? [];
+
+          if (columnIds[0]) {
+            moveBlockIntoColumn(editor, blockId, columnIds[0]);
+            return;
+          }
+        }
+
+        if (nextSibling && isColumnMovableType(nextType)) {
+          wrapBlocksInColumns(editor, [{ blockId }, { blockId: nextSiblingId }], parentId, index, blockId);
+          return;
+        }
+      }
+
+      wrapBlocksInColumns(editor, [{ blockId }, { blockId: null }], parentId, index, blockId);
+      return;
+    }
+
+    const previousSiblingId = parentChildren[index - 1];
+
+    if (previousSiblingId) {
+      const previousSibling = getBlock(previousSiblingId, sharedRoot);
+      const previousType = previousSibling?.get(YjsEditorKey.block_type) as BlockType;
+
+      if (previousSibling && previousType === BlockType.ColumnsBlock) {
+        const columnIds = getChildrenArray(previousSibling.get(YjsEditorKey.block_children), sharedRoot)?.toArray() ?? [];
+
+        if (columnIds[columnIds.length - 1]) {
+          moveBlockIntoColumn(editor, blockId, columnIds[columnIds.length - 1]);
+          return;
+        }
+      }
+
+      if (previousSibling && isColumnMovableType(previousType)) {
+        wrapBlocksInColumns(editor, [{ blockId: previousSiblingId }, { blockId }], parentId, index - 1, blockId);
+        return;
+      }
+    }
+
+    wrapBlocksInColumns(editor, [{ blockId: null }, { blockId }], parentId, index, blockId);
   },
 
   toggleToggleList(editor: YjsEditor, blockId: string) {

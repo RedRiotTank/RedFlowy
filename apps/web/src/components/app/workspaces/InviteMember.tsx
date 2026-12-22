@@ -257,7 +257,6 @@ function InviteMember({
                       }}
                     />
                     <Button
-                      size={'md'}
                       className={'h-10'}
                       loading={actionLoading === 'invite-email'}
                       onClick={() => void handleInviteEmails()}
@@ -363,7 +362,7 @@ function InviteMember({
             )}
 
             <div className={'flex justify-end'}>
-              <Button variant={'outline'} size={'md'} className={'h-9'} onClick={() => openOnChange?.(false)}>
+              <Button variant={'outline'} className={'h-9'} onClick={() => openOnChange?.(false)}>
                 Close
               </Button>
             </div>

@@ -4,6 +4,8 @@ import { BlockType } from '@/application/types';
 import { ReactComponent as DuplicateIcon } from '@/assets/icons/duplicate.svg';
 import { ReactComponent as CopyLinkIcon } from '@/assets/icons/link.svg';
 import { ReactComponent as DeleteIcon } from '@/assets/icons/delete.svg';
+import { ReactComponent as ArrowLeftIcon } from '@/assets/icons/arrow_left.svg';
+import { ReactComponent as ArrowRightIcon } from '@/assets/icons/arrow_right.svg';
 import { notify } from '@/components/_shared/notify';
 import { Popover } from '@/components/_shared/popover';
 import Depth from '@/components/editor/components/toolbar/block-controls/Depth';
@@ -49,6 +51,19 @@ function ControlsMenu({ open, onClose, anchorEl }: {
   }, [selectedBlockIds, editor]);
 
   const { t } = useTranslation();
+  const canMoveHorizontally =
+    node &&
+    onlySingleBlockSelected &&
+    ![
+      BlockType.Page,
+      BlockType.ColumnsBlock,
+      BlockType.ColumnBlock,
+      BlockType.TableBlock,
+      BlockType.TableCell,
+      BlockType.SimpleTableBlock,
+      BlockType.SimpleTableRowBlock,
+      BlockType.SimpleTableCellBlock,
+    ].includes(node[0].type as BlockType);
   const options = useMemo(() => {
     return [{
       key: 'delete',
@@ -83,6 +98,26 @@ function ControlsMenu({ open, onClose, anchorEl }: {
         editor.select(editor.start(path));
 
       },
+    }, canMoveHorizontally && {
+      key: 'moveLeft',
+      content: 'Move left',
+      icon: <ArrowLeftIcon/>,
+      onClick: () => {
+        const blockId = selectedBlockIds?.[0];
+
+        if (!blockId) return;
+        CustomEditor.moveBlockHorizontally(editor, blockId, 'left');
+      },
+    }, canMoveHorizontally && {
+      key: 'moveRight',
+      content: 'Move right',
+      icon: <ArrowRightIcon/>,
+      onClick: () => {
+        const blockId = selectedBlockIds?.[0];
+
+        if (!blockId) return;
+        CustomEditor.moveBlockHorizontally(editor, blockId, 'right');
+      },
     }, onlySingleBlockSelected && {
       key: 'copyLinkToBlock',
       content: t('document.plugins.optionAction.copyLinkToBlock'),
@@ -103,7 +138,7 @@ function ControlsMenu({ open, onClose, anchorEl }: {
       icon: JSX.Element;
       onClick: () => void;
     }[];
-  }, [t, selectedBlockIds, editor, onlySingleBlockSelected]);
+  }, [t, selectedBlockIds, editor, onlySingleBlockSelected, canMoveHorizontally]);
 
   return (
     <Popover
@@ -112,9 +147,13 @@ function ControlsMenu({ open, onClose, anchorEl }: {
         const path = node?.[1];
 
         if (path) {
-          window.getSelection()?.removeAllRanges();
-          ReactEditor.focus(editor);
-          editor.select(editor.start(path));
+          try {
+            window.getSelection()?.removeAllRanges();
+            ReactEditor.focus(editor);
+            editor.select(editor.start(path));
+          } catch {
+            // The block may have moved or changed after a structural action.
+          }
         }
 
         onClose();

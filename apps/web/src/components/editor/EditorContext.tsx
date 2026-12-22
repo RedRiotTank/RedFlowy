@@ -38,6 +38,7 @@ export interface Decorate {
 
 export interface EditorContextState {
   fullWidth?: boolean;
+  contentWidth?: number | 'full';
   workspaceId: string;
   viewId: string;
   readOnly: boolean;

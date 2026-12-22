@@ -44,6 +44,9 @@ import { ReactComponent as DocumentIcon } from '@/assets/icons/page.svg';
 import { ReactComponent as QuoteIcon } from '@/assets/icons/quote.svg';
 import { ReactComponent as RefDocumentIcon } from '@/assets/icons/ref_page.svg';
 import { ReactComponent as TextIcon } from '@/assets/icons/text.svg';
+import { ReactComponent as TwoColumnsIcon } from '@/assets/icons/2_columns.svg';
+import { ReactComponent as ThreeColumnsIcon } from '@/assets/icons/3_columns.svg';
+import { ReactComponent as FourColumnsIcon } from '@/assets/icons/4_columns.svg';
 import { ReactComponent as TodoListIcon } from '@/assets/icons/todo.svg';
 import { ReactComponent as ToggleHeading1Icon } from '@/assets/icons/toggle_h1.svg';
 import { ReactComponent as ToggleHeading2Icon } from '@/assets/icons/toggle_h2.svg';
@@ -246,6 +249,33 @@ export function SlashPanel({
           turnInto(BlockType.HeadingBlock, {
             level: 3,
           } as HeadingBlockData);
+        },
+      },
+      {
+        label: '2 columns',
+        key: 'twoColumns',
+        icon: <TwoColumnsIcon />,
+        keywords: ['columns', 'column', 'two columns', '2 columns', 'layout'],
+        onClick: () => {
+          CustomEditor.addColumnsBlock(editor, 2);
+        },
+      },
+      {
+        label: '3 columns',
+        key: 'threeColumns',
+        icon: <ThreeColumnsIcon />,
+        keywords: ['columns', 'column', 'three columns', '3 columns', 'layout'],
+        onClick: () => {
+          CustomEditor.addColumnsBlock(editor, 3);
+        },
+      },
+      {
+        label: '4 columns',
+        key: 'fourColumns',
+        icon: <FourColumnsIcon />,
+        keywords: ['columns', 'column', 'four columns', '4 columns', 'layout'],
+        onClick: () => {
+          CustomEditor.addColumnsBlock(editor, 4);
         },
       },
       {
