@@ -7,7 +7,10 @@ SERVER_DIR="$REPO_ROOT/services/server"
 BUILDER="redflowy-server-build"
 IMAGE="${REDFLOWY_SERVER_IMAGE:-redflowy-server:local}"
 
-if ! docker container inspect "$BUILDER" >/dev/null 2>&1; then
+SERVER_DIR="$(readlink -f "$SERVER_DIR")"
+MOUNTED_SRC="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/src"}}{{.Source}}{{end}}{{end}}' "$BUILDER" 2>/dev/null || true)"
+if [ "$MOUNTED_SRC" != "$SERVER_DIR" ]; then
+  docker rm -f "$BUILDER" >/dev/null 2>&1 || true
   docker volume create redflowy-server-target >/dev/null
   docker volume create redflowy-server-cargo >/dev/null
   docker run -d --name "$BUILDER" \
