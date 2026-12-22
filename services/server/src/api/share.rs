@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use actix_web::web::{Data, Json};
-use appflowy_collaborate::ws2::WorkspaceCollabInstanceCache;
+use appflowy_collaborate::ws2::{RevokeUserAccess, WorkspaceCollabInstanceCache};
 use actix_web::{web, Result, Scope};
 use app_error::AppError;
 use chrono::{DateTime, Utc};
@@ -732,6 +732,11 @@ async fn cleanup_after_link_revocation(
     }
 
     cleanup_guest_if_unused(state, &link.workspace_id, uid).await?;
+    state.ws_server.do_send(RevokeUserAccess {
+      workspace_id: link.workspace_id,
+      uid,
+      object_id: link.view_id.unwrap_or(link.workspace_id),
+    });
   }
 
   Ok(())

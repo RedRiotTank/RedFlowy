@@ -1,16 +1,25 @@
 use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
 use access_control::act::Action;
 use access_control::collab::{CollabAccessControl, RealtimeAccessControl};
 use access_control::workspace::WorkspaceAccessControl;
 use app_error::AppError;
 use async_trait::async_trait;
+use collab::core::collab::default_client_id;
+use collab_database::database::DatabaseBody;
+use collab_database::database_trait::NoPersistenceDatabaseCollabService;
+use collab_database::workspace_database::WorkspaceDatabase;
+use collab_entity::CollabType;
+use database::collab::{select_workspace_database_oid, CollabStore, GetCollabOrigin};
 use database_entity::dto::{AFAccessLevel, AFRole};
 use shared_entity::dto::workspace_dto::FolderView;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::state::AppState;
+
+use super::utils::get_latest_collab;
 
 #[derive(Debug, Clone, Copy)]
 pub struct GuestRow {
@@ -443,11 +452,141 @@ impl WorkspaceAccessControl for RedFlowyWorkspaceAccessControl {
 pub struct RedFlowyCollabAccessControl {
   inner: std::sync::Arc<dyn CollabAccessControl>,
   pg_pool: PgPool,
+  collab_storage: Arc<OnceLock<Arc<dyn CollabStore>>>,
 }
 
 impl RedFlowyCollabAccessControl {
   pub fn new(inner: std::sync::Arc<dyn CollabAccessControl>, pg_pool: PgPool) -> Self {
-    Self { inner, pg_pool }
+    Self {
+      inner,
+      pg_pool,
+      collab_storage: Arc::new(OnceLock::new()),
+    }
+  }
+
+  pub fn set_collab_storage(&self, storage: Arc<dyn CollabStore>) {
+    let _ = self.collab_storage.set(storage);
+  }
+
+  /// Database pages are stored under their database object id (and row collabs under row ids),
+  /// while share grants are keyed by the folder view id. Resolve those related collab objects
+  /// for restricted guests so shared database pages work instead of being denied access.
+  async fn resolve_restricted_guest_level(
+    &self,
+    workspace_id: &Uuid,
+    uid: i64,
+    oid: &Uuid,
+  ) -> Result<Option<AFAccessLevel>, AppError> {
+    let Some(storage) = self.collab_storage.get() else {
+      return Ok(None);
+    };
+    let Some(guest) = guest_row(&self.pg_pool, workspace_id, uid).await? else {
+      return Ok(None);
+    };
+    if guest.workspace_wide {
+      return Ok(None);
+    }
+
+    let rows = sqlx::query(
+      r#"
+      SELECT view_id, access_level
+      FROM af_view_share_grant
+      WHERE workspace_id = $1 AND uid = $2
+      "#,
+    )
+    .bind(workspace_id)
+    .bind(uid)
+    .fetch_all(&self.pg_pool)
+    .await
+    .map_err(AppError::from)?;
+
+    let mut grants: HashMap<Uuid, AFAccessLevel> = HashMap::new();
+    for row in rows {
+      let view_id: Uuid = row.get("view_id");
+      let access_level: i32 = row.get("access_level");
+
+      grants.insert(view_id, level_from_i32(access_level));
+    }
+    if grants.is_empty() {
+      return Ok(None);
+    }
+
+    let Ok(ws_db_oid) = select_workspace_database_oid(&self.pg_pool, workspace_id).await else {
+      return Ok(None);
+    };
+
+    if oid == &ws_db_oid {
+      return Ok(grants.values().copied().max());
+    }
+
+    let Ok(ws_db_collab) = get_latest_collab(
+      storage,
+      GetCollabOrigin::Server,
+      *workspace_id,
+      ws_db_oid,
+      CollabType::WorkspaceDatabase,
+      default_client_id(),
+    )
+    .await
+    else {
+      return Ok(None);
+    };
+    let Ok(ws_db) = WorkspaceDatabase::open(ws_db_collab) else {
+      return Ok(None);
+    };
+
+    let mut granted_databases: Vec<(Uuid, AFAccessLevel)> = Vec::new();
+    for meta in ws_db.get_all_database_meta() {
+      let level = meta
+        .linked_views
+        .iter()
+        .filter_map(|view_id| Uuid::parse_str(view_id).ok())
+        .filter_map(|view_id| grants.get(&view_id).copied())
+        .max();
+
+      if let (Some(level), Ok(db_oid)) = (level, Uuid::parse_str(&meta.database_id)) {
+        if &db_oid == oid {
+          return Ok(Some(level));
+        }
+        granted_databases.push((db_oid, level));
+      }
+    }
+
+    let target_oid = oid.to_string();
+    for (db_oid, level) in granted_databases {
+      let Ok(db_collab) = get_latest_collab(
+        storage,
+        GetCollabOrigin::Server,
+        *workspace_id,
+        db_oid,
+        CollabType::Database,
+        default_client_id(),
+      )
+      .await
+      else {
+        continue;
+      };
+      let Some(db_body) = DatabaseBody::from_collab(
+        &db_collab,
+        Arc::new(NoPersistenceDatabaseCollabService::new(default_client_id())),
+        None,
+      ) else {
+        continue;
+      };
+      let txn = db_collab.transact();
+      for view in db_body.views.get_all_views(&txn) {
+        if db_body
+          .views
+          .get_row_orders(&txn, &view.id)
+          .iter()
+          .any(|order| order.id.to_string() == target_oid)
+        {
+          return Ok(Some(level));
+        }
+      }
+    }
+
+    Ok(None)
   }
 }
 
@@ -490,7 +629,13 @@ impl CollabAccessControl for RedFlowyCollabAccessControl {
           Err(AppError::NotEnoughPermissions)
         }
       },
-      ViewDecision::Deny => Err(AppError::NotEnoughPermissions),
+      ViewDecision::Deny => match self
+        .resolve_restricted_guest_level(workspace_id, *uid, oid)
+        .await?
+      {
+        Some(level) if level_allows(level, &action) => Ok(()),
+        _ => Err(AppError::NotEnoughPermissions),
+      },
     }
   }
 
@@ -529,7 +674,13 @@ impl CollabAccessControl for RedFlowyCollabAccessControl {
           Err(AppError::NotEnoughPermissions)
         }
       },
-      ViewDecision::Deny => Err(AppError::NotEnoughPermissions),
+      ViewDecision::Deny => match self
+        .resolve_restricted_guest_level(workspace_id, *uid, oid)
+        .await?
+      {
+        Some(level) if level >= access_level => Ok(()),
+        _ => Err(AppError::NotEnoughPermissions),
+      },
     }
   }
 

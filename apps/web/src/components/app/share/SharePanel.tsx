@@ -119,8 +119,21 @@ function SharePanel({ viewId, opened = true }: { viewId: string; opened?: boolea
   const handleRevokeUser = (email: string) =>
     run(`revoke-user-${email}`, async () => {
       if (!service || !workspaceId) return;
-      await service.revokeViewShareAccess(workspaceId, viewId, [email]);
-      notify.success('Access revoked');
+      setDetails((prev) =>
+        prev
+          ? {
+              ...prev,
+              shared_with: prev.shared_with.filter((user) => user.email !== email),
+            }
+          : prev
+      );
+      try {
+        await service.revokeViewShareAccess(workspaceId, viewId, [email]);
+        notify.success('Access revoked');
+      } catch (e) {
+        await loadAll();
+        throw e;
+      }
       await loadAll();
     });
 

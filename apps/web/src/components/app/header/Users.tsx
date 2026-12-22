@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { AwarenessUser, useUsersSelector } from '@/application/awareness/selector';
 import { ReactComponent as ImageIcon } from '@/assets/icons/image.svg';
 import { ReactComponent as DeleteIcon } from '@/assets/icons/delete.svg';
-import { useAppAwareness } from '@/components/app/app.hooks';
+import { useAppAwareness, useCurrentWorkspaceId, useUserWorkspaceInfo } from '@/components/app/app.hooks';
 import { useCurrentUser, useService } from '@/components/main/app.hooks';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -44,33 +44,51 @@ export function Users({ viewId }: { viewId?: string }) {
   const awareness = useAppAwareness(viewId);
   const users = useUsersSelector(awareness);
   const currentUser = useCurrentUser();
+  const currentWorkspaceId = useCurrentWorkspaceId();
+  const userWorkspaceInfo = useUserWorkspaceInfo();
   const service = useService();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const workspaceOwnerUid = useMemo(() => {
+    const workspace =
+      userWorkspaceInfo?.workspaces.find((item) => item.id === currentWorkspaceId) ||
+      userWorkspaceInfo?.selectedWorkspace;
+
+    return workspace?.owner?.uid;
+  }, [currentWorkspaceId, userWorkspaceInfo?.selectedWorkspace, userWorkspaceInfo?.workspaces]);
 
   const displayUsers = useMemo(() => {
-    if (!currentUser) return users;
+    const sortUsers = (items: AwarenessUser[]) => {
+      return [...items].sort((a, b) => {
+        if (workspaceOwnerUid !== undefined) {
+          if (a.uid === workspaceOwnerUid && b.uid !== workspaceOwnerUid) return -1;
+          if (b.uid === workspaceOwnerUid && a.uid !== workspaceOwnerUid) return 1;
+        }
+
+        return a.uid - b.uid;
+      });
+    };
+
+    if (!currentUser) return sortUsers(users);
+
     const selfUid = Number(currentUser.uid);
-    const hasSelf = users.some((user) => user.uid === selfUid);
+    const self = users.find((user) => user.uid === selfUid) || {
+      uid: selfUid,
+      name: currentUser.name || currentUser.email || 'Me',
+      avatar: currentUser.avatar || '',
+      timestamp: Date.now(),
+      device_id: '',
+      color: '',
+    };
+    const others = sortUsers(users.filter((user) => user.uid !== selfUid));
 
-    if (hasSelf) return users;
+    return [self, ...others];
+  }, [currentUser, users, workspaceOwnerUid]);
 
-    return [
-      {
-        uid: selfUid,
-        name: currentUser.name || currentUser.email || 'Me',
-        avatar: currentUser.avatar || '',
-        timestamp: Date.now(),
-        device_id: '',
-        color: '',
-      },
-      ...users,
-    ];
-  }, [currentUser, users]);
-
-  const MAX_VISIBLE_USERS = 4;
+  // Always keep the owner/self avatar visible with a compact +N overflow badge.
+  const MAX_VISIBLE_USERS = 1;
   const visibleUsers = displayUsers.slice(0, MAX_VISIBLE_USERS);
   const remainingUsers = displayUsers.slice(MAX_VISIBLE_USERS);
   const hasMoreUsers = displayUsers.length > MAX_VISIBLE_USERS;
@@ -131,7 +149,7 @@ export function Users({ viewId }: { viewId?: string }) {
 
         if (isSelf) {
           return (
-            <DropdownMenu key={`${user.uid}/${user.device_id}`}>
+            <DropdownMenu key={`self-${user.uid}`}>
               <DropdownMenuTrigger asChild>
                 <button
                   type='button'
@@ -177,7 +195,7 @@ export function Users({ viewId }: { viewId?: string }) {
         }
 
         return (
-          <TooltipProvider key={`${user.uid}/${user.device_id}`}>
+          <TooltipProvider key={user.uid}>
             <Tooltip delayDuration={800}>
               <TooltipTrigger asChild>
                 <div>{renderAvatar(user, false, { zIndex, border: '1px solid var(--border-primary)' })}</div>

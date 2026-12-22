@@ -180,8 +180,15 @@ function InviteMember({
 
   const handleRemoveMember = (email: string) =>
     runAction(`remove-${email}`, async () => {
-      await service?.removeWorkspaceMembers(currentWorkspaceId, [email]);
-      toast.success('Member removed');
+      // Remove from the list immediately and revoke access on the server right away.
+      setMembers((prev) => prev.filter((member) => member.email !== email));
+      try {
+        await service?.removeWorkspaceMembers(currentWorkspaceId, [email]);
+        toast.success('Member removed');
+      } catch (e) {
+        await loadAll();
+        throw e;
+      }
       await loadAll();
     });
 

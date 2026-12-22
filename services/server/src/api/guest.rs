@@ -19,6 +19,8 @@ use crate::biz::authentication::jwt::UserUuid;
 use crate::biz::collab::collaboration::{
   enforce_view_action, is_full_workspace_member, view_privacy_owner,
 };
+use appflowy_collaborate::ws2::RevokeUserAccess;
+
 use crate::state::AppState;
 
 pub fn sharing_scope() -> Scope {
@@ -357,6 +359,11 @@ async fn revoke_shared_view_access_handler(
     }
 
     cleanup_guest_if_unused(state.as_ref(), &workspace_id, target_uid).await?;
+    state.ws_server.do_send(RevokeUserAccess {
+      workspace_id,
+      uid: target_uid,
+      object_id: view_id,
+    });
   }
 
   Ok(AppResponse::Ok().into())

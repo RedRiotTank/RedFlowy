@@ -230,6 +230,12 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
      guests immediately see existing remote cursors; cached entries are removed
      when their session leaves.
 
+11. **Collaboration bug fixes: title cursor, presence order, shared databases and access revocation (2026-12-22).**
+   - Fixed the page title caret jumping to the beginning while typing: `TitleEditable` now keeps a stable debounced update callback and only rewrites the contenteditable DOM when the incoming title actually changed, preserving the caret position when an external update arrives while focused; pending edits flush on blur/cancel cleanly on Enter/Escape.
+   - Stabilised the top-right presence stack: awareness users are deduplicated by uid and sorted deterministically (self first, then workspace owner/uid) instead of by changing awareness timestamps; overflow is shown as a compact `+N` badge with the full list in its popover.
+   - Fixed guests invited to database pages such as To-dos: restricted page/guest grants are now resolved to the workspace database storage collab, database object ids and database row collabs in `RedFlowyCollabAccessControl` so database pages load over HTTP and WebSocket sync with the correct page grant level; the web client also uses the current workspace's `databaseStorageId` (not the selected personal workspace) when resolving database relations for shared workspaces.
+   - Fixed removing workspace members from the Share & collaborate dialog (`removeWorkspaceMembers` now sends a plain email array, and the server DTO also accepts the legacy nested form) and made access revocation immediate: the WebSocket v2 workspace actor clears cached permissions for the removed user, pushes `AccessChanges` plus a permission-changed notification so the open client leaves the workspace/page, and member removal, per-view share revocation and share-link revocation all trigger this invalidation. Members and shared users are removed optimistically from the dialog lists.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

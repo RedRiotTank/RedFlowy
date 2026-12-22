@@ -2294,7 +2294,7 @@ export async function removeWorkspaceMembers(workspaceId: string, emails: string
   const url = `/api/workspace/${workspaceId}/member`;
 
   const res = await axiosInstance?.delete<{ code: number; message: string }>(url, {
-    data: emails.map((email) => [email]),
+    data: emails,
   });
 
   if (res?.data.code === 0) {

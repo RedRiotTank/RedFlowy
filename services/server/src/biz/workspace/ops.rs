@@ -20,7 +20,6 @@ use collab_stream::model::UpdateStreamMessage;
 use database::collab::CollabStore;
 use database::file::s3_client_impl::S3BucketStorage;
 use database::pg_row::AFWorkspaceMemberRow;
-use database::user::select_uid_from_email;
 use database::workspace::*;
 use database_entity::dto::{
   AFAccessLevel, AFRole, AFWorkspace, AFWorkspaceInvitation, AFWorkspaceInvitationStatus,
@@ -542,11 +541,20 @@ pub async fn remove_workspace_members(
     .context("Begin transaction to delete workspace members")?;
 
   for email in member_emails {
-    if let Ok(uid) = select_uid_from_email(txn.deref_mut(), email)
-      .await
-      .map_err(AppResponseError::from)
-    {
-      delete_workspace_members(&mut txn, workspace_id, email.as_str()).await?;
+    // User records store emails normalized (usually lowercase), so match case-insensitively
+    // and use the canonical email from the database for member deletion.
+    let member = sqlx::query_as::<_, (i64, String)>(
+      r#"
+      SELECT uid, email FROM af_user WHERE LOWER(email) = LOWER($1)
+      "#,
+    )
+    .bind(email)
+    .fetch_optional(txn.deref_mut())
+    .await
+    .map_err(AppResponseError::from)?;
+
+    if let Some((uid, canonical_email)) = member {
+      delete_workspace_members(&mut txn, workspace_id, canonical_email.as_str()).await?;
       workspace_access_control
         .remove_user_from_workspace(&uid, workspace_id)
         .await?;
@@ -565,14 +573,6 @@ pub async fn remove_workspace_members(
         .bind(uid)
         .execute(txn.deref_mut())
         .await?;
-
-      // TODO: Add permission cache invalidation for removed user
-      // if let Some(realtime_server) = get_realtime_server_handle() {
-      //   realtime_server.send_to_workspace(
-      //     *workspace_id,
-      //     InvalidateUserPermissions { uid }
-      //   ).await;
-      // }
     }
   }
 

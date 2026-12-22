@@ -1,5 +1,5 @@
 use super::session::{WsInput, WsSession};
-use super::workspace::{Terminate, Workspace};
+use super::workspace::{RevokeUserAccess, Terminate, Workspace};
 use crate::collab::collab_manager::CollabManager;
 use crate::collab::snapshot_scheduler::SnapshotScheduler;
 use crate::ws2::{BulkPermissionUpdate, PermissionUpdate};
@@ -107,6 +107,16 @@ impl Handler<Terminate> for WsServer {
   fn handle(&mut self, msg: Terminate, _ctx: &mut Self::Context) -> Self::Result {
     self.workspaces.remove(&msg.workspace_id);
     tracing::debug!("workspace {} closed", msg.workspace_id);
+  }
+}
+
+impl Handler<RevokeUserAccess> for WsServer {
+  type Result = ();
+
+  fn handle(&mut self, msg: RevokeUserAccess, _ctx: &mut Self::Context) -> Self::Result {
+    if let Some(workspace) = self.workspaces.get(&msg.workspace_id) {
+      workspace.do_send(msg);
+    }
   }
 }
 

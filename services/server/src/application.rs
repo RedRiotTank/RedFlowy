@@ -283,11 +283,12 @@ pub async fn init_state(config: &Config) -> Result<AppState, Error> {
     } else {
       Arc::new(NoOpsCollabAccessControlImpl::new())
     };
+  let redflowy_collab_access_control = Arc::new(RedFlowyCollabAccessControl::new(
+    collab_access_control_inner,
+    pg_pool.clone(),
+  ));
   let collab_access_control: Arc<dyn CollabAccessControl> =
-    Arc::new(RedFlowyCollabAccessControl::new(
-      collab_access_control_inner,
-      pg_pool.clone(),
-    ));
+    redflowy_collab_access_control.clone();
   let workspace_access_control_inner: Arc<dyn WorkspaceAccessControl> =
     if config.access_control.is_enabled && config.access_control.enable_workspace_access_control {
       Arc::new(WorkspaceAccessControlImpl::new(access_control.clone()))
@@ -334,6 +335,7 @@ pub async fn init_state(config: &Config) -> Result<AppState, Error> {
     collab_access_control.clone(),
     workspace_access_control.clone(),
   ));
+  redflowy_collab_access_control.set_collab_storage(collab_access_control_storage.clone());
 
   let mailer = get_mailer(&config.mailer).await?;
   if config.notification.enable_email_notification {

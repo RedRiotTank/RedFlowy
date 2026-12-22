@@ -43,6 +43,7 @@ use actix_web::{web, HttpResponse, ResponseError, Scope};
 use actix_web::{HttpRequest, Result};
 use anyhow::{anyhow, Context};
 use app_error::{AppError, ErrorCode};
+use appflowy_collaborate::ws2::RevokeUserAccess;
 use appflowy_collaborate::actix_ws::entities::{
   ClientGenerateEmbeddingMessage, ClientHttpStreamMessage, ClientHttpUpdateMessage,
 };
@@ -738,6 +739,22 @@ async fn remove_workspace_member_handler(
   .await?;
   for email in &member_emails {
     let _ = share_api::cleanup_guest_data_for_removed_member(&state.pg_pool, &workspace_id, email).await;
+    let member_uid = sqlx::query_scalar::<_, i64>(
+      "SELECT uid FROM af_user WHERE LOWER(email) = LOWER($1)",
+    )
+    .bind(email)
+    .fetch_optional(&state.pg_pool)
+    .await
+    .ok()
+    .flatten();
+
+    if let Some(member_uid) = member_uid {
+      state.ws_server.do_send(RevokeUserAccess {
+        workspace_id,
+        uid: member_uid,
+        object_id: workspace_id,
+      });
+    }
   }
 
   Ok(AppResponse::Ok().into())

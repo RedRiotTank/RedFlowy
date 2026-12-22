@@ -38,10 +38,10 @@ export function useUsersSelector(awareness?: Awareness) {
         });
       });
 
-      console.log('👥 Final users array:', users);
+      // Keep presence order deterministic so avatars never jump around while awareness updates.
       setUsers(
         uniqBy(
-          users.sort((a, b) => b.timestamp - a.timestamp),
+          users.sort((a, b) => a.uid - b.uid),
           'uid'
         ).filter((user) => !!user.name)
       );
@@ -66,7 +66,7 @@ export function useRemoteSelectionsSelector(awareness?: Awareness) {
       const states = awareness?.getStates() as Map<number, AwarenessState>;
       const cursors: Cursor[] = [];
 
-      states?.forEach((state, clientId) => {
+      states?.forEach((state) => {
         if (!state.user) {
           return;
         }
@@ -93,14 +93,12 @@ export function useRemoteSelectionsSelector(awareness?: Awareness) {
             deviceId: state.user.device_id,
             timestamp: state.timestamp,
           });
-        } else {
-          console.log(`🎯 No selection found for client ${clientId}`);
         }
       });
 
       setCursors(
         uniqBy(
-          cursors.sort((a, b) => b.timestamp - a.timestamp),
+          cursors.sort((a, b) => a.uid - b.uid),
           'uid'
         )
       );
@@ -122,7 +120,6 @@ export function useRemoteSelectionsSelector(awareness?: Awareness) {
       };
     });
 
-    console.log('🎯 Final cursors array:', result);
     return result;
   }, [cursors, editor]);
 

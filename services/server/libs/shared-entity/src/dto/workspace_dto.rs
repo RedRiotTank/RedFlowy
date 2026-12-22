@@ -10,8 +10,53 @@ use uuid::Uuid;
 
 #[derive(Deserialize, Serialize)]
 pub struct WorkspaceMembers(pub Vec<WorkspaceMember>);
-#[derive(Deserialize, Serialize)]
+#[derive(Serialize)]
 pub struct WorkspaceMember(pub String);
+
+impl<'de> Deserialize<'de> for WorkspaceMember {
+  fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+  where
+    D: serde::Deserializer<'de>,
+  {
+    struct WorkspaceMemberVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for WorkspaceMemberVisitor {
+      type Value = WorkspaceMember;
+
+      fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("a member email string or an array containing one email string")
+      }
+
+      fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+      where
+        E: serde::de::Error,
+      {
+        Ok(WorkspaceMember(value.to_string()))
+      }
+
+      fn visit_string<E>(self, value: String) -> Result<Self::Value, E>
+      where
+        E: serde::de::Error,
+      {
+        Ok(WorkspaceMember(value))
+      }
+
+      fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+      where
+        A: serde::de::SeqAccess<'de>,
+      {
+        let email = seq
+          .next_element::<String>()?
+          .ok_or_else(|| serde::de::Error::invalid_length(0, &self))?;
+
+        Ok(WorkspaceMember(email))
+      }
+    }
+
+    deserializer.deserialize_any(WorkspaceMemberVisitor)
+  }
+}
+
 impl Deref for WorkspaceMember {
   type Target = String;
   fn deref(&self) -> &Self::Target {

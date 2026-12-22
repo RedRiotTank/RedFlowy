@@ -178,6 +178,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   }, [reconnectWebSocket]);
 
   useEffect(() => {
+    const permissionChanged = webSocket.lastMessage?.notification?.permissionChanged;
+
+    if (!permissionChanged) return;
+
+    // The server revoked access (removed from the workspace or from a shared page).
+    // Reload from the workspace entry point so stale data is dropped immediately.
+    window.location.assign('/app');
+  }, [webSocket.lastMessage]);
+
+  useEffect(() => {
     const currentEventEmitter = eventEmitterRef.current;
 
     currentEventEmitter.emit(APP_EVENTS.WEBSOCKET_STATUS, webSocket.readyState);
@@ -302,7 +312,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const workspaceDatabaseDocMapRef = useRef<Map<string, YDoc>>(new Map());
-  const databaseStorageId = userWorkspaceInfo?.selectedWorkspace?.databaseStorageId;
+  const currentWorkspace = useMemo(() => {
+    return (
+      userWorkspaceInfo?.workspaces.find((workspace) => workspace.id === currentWorkspaceId) ||
+      userWorkspaceInfo?.selectedWorkspace
+    );
+  }, [currentWorkspaceId, userWorkspaceInfo?.selectedWorkspace, userWorkspaceInfo?.workspaces]);
+  const databaseStorageId = currentWorkspace?.databaseStorageId;
 
   const registerWorkspaceDatabaseDoc = useCallback(
     async (workspaceId: string, databaseStorageId: string) => {
@@ -609,19 +625,17 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       return;
     }
 
-    const selectedWorkspace = userWorkspaceInfo?.selectedWorkspace;
-
-    if (!selectedWorkspace) return;
+    if (!currentWorkspace?.databaseStorageId) return;
 
     try {
-      const res = await service.getAppDatabaseViewRelations(currentWorkspaceId, selectedWorkspace.databaseStorageId);
+      const res = await service.getAppDatabaseViewRelations(currentWorkspaceId, currentWorkspace.databaseStorageId);
 
       setWorkspaceDatabases(res);
       return res;
     } catch (e) {
       console.error(e);
     }
-  }, [currentWorkspaceId, service, userWorkspaceInfo?.selectedWorkspace]);
+  }, [currentWorkspace, currentWorkspaceId, service]);
 
   useEffect(() => {
     void loadUserWorkspaceInfo();

@@ -3,24 +3,57 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const isCursorAtEnd = (el: HTMLDivElement) => {
-  const selection = window.getSelection();
-
-  if (!selection) return false;
-
-  const range = selection.getRangeAt(0);
-  const text = el.textContent || '';
-
-  return range.startOffset === text.length;
+  return getCursorOffset(el) === (el.textContent || '').length;
 };
 
-const getCursorOffset = () => {
+const getCursorOffset = (el: HTMLDivElement) => {
   const selection = window.getSelection();
 
-  if (!selection) return 0;
+  if (!selection || selection.rangeCount === 0) return 0;
 
   const range = selection.getRangeAt(0);
 
-  return range.startOffset;
+  if (!el.contains(range.startContainer)) return 0;
+
+  const before = range.cloneRange();
+
+  before.selectNodeContents(el);
+  before.setEnd(range.startContainer, range.startOffset);
+  return before.toString().length;
+};
+
+const setCursorOffset = (el: HTMLDivElement, offset: number) => {
+  const selection = window.getSelection();
+
+  if (!selection) return;
+
+  const range = document.createRange();
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let remaining = Math.max(0, offset);
+  let node = walker.nextNode() as Text | null;
+  let placed = false;
+
+  while (node) {
+    const length = node.textContent?.length || 0;
+
+    if (remaining <= length) {
+      range.setStart(node, remaining);
+      range.collapse(true);
+      placed = true;
+      break;
+    }
+
+    remaining -= length;
+    node = walker.nextNode() as Text | null;
+  }
+
+  if (!placed) {
+    range.selectNodeContents(el);
+    range.collapse(false);
+  }
+
+  selection.removeAllRanges();
+  selection.addRange(range);
 };
 
 function TitleEditable({
@@ -37,34 +70,35 @@ function TitleEditable({
   onFocus?: () => void;
 }) {
   const { t } = useTranslation();
+  const onUpdateNameRef = useRef(onUpdateName);
+
+  onUpdateNameRef.current = onUpdateName;
+
   const debounceUpdateName = useMemo(() => {
-    return debounce(onUpdateName, 200);
-  }, [onUpdateName]);
+    return debounce((value: string) => {
+      onUpdateNameRef.current(value);
+    }, 250);
+  }, []);
   const contentRef = useRef<HTMLDivElement>(null);
-  const timestampsRef = useRef<{
-    local: number;
-    remote: number;
-  }>({
-    local: 0,
-    remote: 0,
-  });
 
   useEffect(() => {
-    timestampsRef.current.remote = Date.now();
-    if (contentRef.current && timestampsRef.current.local < timestampsRef.current.remote) {
-      contentRef.current.textContent = name;
-    }
-  }, [name]);
+    return () => {
+      debounceUpdateName.cancel();
+    };
+  }, [debounceUpdateName]);
 
   useEffect(() => {
-    if (contentRef.current) {
-      const activeElement = document.activeElement;
+    const contentBox = contentRef.current;
 
-      if (activeElement === contentRef.current) {
-        return;
-      }
+    if (!contentBox || contentBox.textContent === name) return;
 
-      contentRef.current.textContent = name;
+    const isFocused = document.activeElement === contentBox;
+    const offset = isFocused ? getCursorOffset(contentBox) : 0;
+
+    contentBox.textContent = name;
+
+    if (isFocused) {
+      setCursorOffset(contentBox, Math.min(offset, name.length));
     }
   }, [name]);
 
@@ -84,13 +118,7 @@ function TitleEditable({
     if (!contentBox) return;
     contentBox.focus();
     if (contentBox.textContent !== '') {
-      const range = document.createRange();
-      const sel = window.getSelection();
-
-      range.setStart(contentBox.childNodes[0], contentBox.textContent?.length || 0);
-      range.collapse(true);
-      sel?.removeAllRanges();
-      sel?.addRange(range);
+      setCursorOffset(contentBox, contentBox.textContent?.length || 0);
     }
   }, []);
 
@@ -114,23 +142,26 @@ function TitleEditable({
       }}
       onInput={() => {
         if (!contentRef.current) return;
-        timestampsRef.current.local = Date.now();
         debounceUpdateName(contentRef.current.textContent || '');
         if (contentRef.current.innerHTML === '<br>') {
           contentRef.current.innerHTML = '';
         }
+      }}
+      onBlur={() => {
+        debounceUpdateName.flush();
       }}
       onKeyDown={(e) => {
         if (!contentRef.current) return;
         if (e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
           if (e.key === 'Enter') {
-            const offset = getCursorOffset();
-            const beforeText = contentRef.current.textContent?.slice(0, offset) || '';
-            const afterText = contentRef.current.textContent?.slice(offset) || '';
+            const offset = getCursorOffset(contentRef.current);
+            const currentText = contentRef.current.textContent || '';
+            const beforeText = currentText.slice(0, offset);
+            const afterText = currentText.slice(offset);
 
             contentRef.current.textContent = beforeText;
-            timestampsRef.current.remote = Date.now();
+            debounceUpdateName.cancel();
             onUpdateName(beforeText);
             onEnter?.(afterText);
 
@@ -138,7 +169,7 @@ function TitleEditable({
               focusedTextbox();
             }, 0);
           } else {
-            timestampsRef.current.remote = Date.now();
+            debounceUpdateName.cancel();
             onUpdateName(contentRef.current.textContent || '');
           }
         } else if (e.key === 'ArrowDown' || (e.key === 'ArrowRight' && isCursorAtEnd(contentRef.current))) {

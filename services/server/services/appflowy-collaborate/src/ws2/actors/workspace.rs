@@ -12,7 +12,7 @@ use actix::{
 };
 use anyhow::anyhow;
 use app_error::AppError;
-use appflowy_proto::{AccessChangedReason, ObjectId, Rid, ServerMessage, UpdateFlags, WorkspaceId};
+use appflowy_proto::{AccessChangedReason, ObjectId, Rid, ServerMessage, UpdateFlags, WorkspaceId, WorkspaceNotification};
 use chrono::DateTime;
 use collab::core::origin::CollabOrigin;
 use collab::entity::EncoderVersion;
@@ -602,6 +602,64 @@ impl Handler<Terminate> for Workspace {
   }
 }
 
+impl Handler<RevokeUserAccess> for Workspace {
+  type Result = ();
+
+  fn handle(&mut self, msg: RevokeUserAccess, _: &mut Self::Context) -> Self::Result {
+    let uid = msg.uid;
+    let object_id = msg.object_id;
+    let sessions: Vec<WorkspaceSessionHandle> = self
+      .sessions_by_client_id
+      .values()
+      .filter(|session| session.uid == uid)
+      .cloned()
+      .collect();
+
+    if sessions.is_empty() {
+      return;
+    }
+
+    tokio::spawn(async move {
+      for session in sessions {
+        let mut cached_ids: Vec<ObjectId> = session
+          .permission_cache
+          .read()
+          .await
+          .keys()
+          .cloned()
+          .collect();
+
+        if !cached_ids.contains(&session.workspace_id) {
+          cached_ids.push(session.workspace_id);
+        }
+
+        session.clear_permission_cache().await;
+
+        for changed_object_id in cached_ids {
+          session.conn.do_send(WsOutput {
+            message: ServerMessage::AccessChanges {
+              object_id: changed_object_id,
+              collab_type: CollabType::Unknown,
+              can_read: false,
+              can_write: false,
+              reason: AccessChangedReason::PermissionDenied,
+            },
+          });
+        }
+
+        session.conn.do_send(WsOutput {
+          message: ServerMessage::Notification {
+            notification: WorkspaceNotification::ObjectAccessChanged {
+              object_id,
+              reason: AccessChangedReason::PermissionDenied,
+            },
+          },
+        });
+      }
+    });
+  }
+}
+
 impl Handler<WsInput> for Workspace {
   type Result = AtomicResponse<Self, ()>;
   fn handle(&mut self, msg: WsInput, _: &mut Self::Context) -> Self::Result {
@@ -700,6 +758,15 @@ impl Handler<CleanupPermissionCaches> for Workspace {
 #[rtype(result = "()")]
 pub struct Terminate {
   pub workspace_id: WorkspaceId,
+}
+
+#[derive(actix::Message)]
+#[rtype(result = "()")]
+pub struct RevokeUserAccess {
+  pub workspace_id: WorkspaceId,
+  pub uid: i64,
+  /// Object id included in the permission-changed notification sent to the client.
+  pub object_id: ObjectId,
 }
 
 #[derive(actix::Message)]
