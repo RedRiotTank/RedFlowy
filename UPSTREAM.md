@@ -95,6 +95,15 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
      non-affiliation/trademark statements; the original upstream README is
      preserved verbatim for attribution at `doc/UPSTREAM_README.md`.
 
+5. **Self-contained local demo and CI (2026-12-22).**
+   - `frontend/appflowy_flutter/dev.env` sets `AUTHENTICATOR_TYPE=0` so the
+     default build runs in local/offline mode instead of pointing at the
+     upstream AppFlowy Cloud beta.
+   - Added `.github/workflows/demo.yml` to rebuild the Linux bundle and
+     redeploy the public demo on every push to `main` (self-hosted runner).
+   - The inherited upstream workflows are disabled in GitHub repository
+     settings (their files are left unchanged for provenance).
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

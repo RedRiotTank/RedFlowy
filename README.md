@@ -43,6 +43,12 @@ UPSTREAM.md                Exact upstream revisions, licenses and changes
 BUILD.md                   Build instructions for Linux desktop
 ```
 
+## Live demo
+
+A browser-accessible demo of the Linux build is available at
+<https://demo.redflowy.redriottank.com>. It is rebuilt and redeployed
+automatically on every push to `main` via GitHub Actions.
+
 ## Building
 
 See [BUILD.md](BUILD.md). The current milestone is a reproducible Linux desktop
