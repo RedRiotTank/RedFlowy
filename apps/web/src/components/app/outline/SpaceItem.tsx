@@ -1,0 +1,101 @@
+import { View } from '@/application/types';
+import { ReactComponent as PrivateIcon } from '@/assets/icons/lock.svg';
+import ViewItem from '@/components/app/outline/ViewItem';
+import SpaceIcon from '@/components/_shared/view-icon/SpaceIcon';
+import { Tooltip } from '@mui/material';
+import React, { useMemo } from 'react';
+
+function SpaceItem({
+  view,
+  width,
+  renderExtra,
+  expandIds,
+  toggleExpand,
+  onClickView,
+  onClickSpace,
+}: {
+  view: View;
+  width: number;
+  expandIds: string[];
+  toggleExpand: (id: string, isExpand: boolean) => void;
+  renderExtra?: ({ hovered, view }: { hovered: boolean; view: View }) => React.ReactNode;
+  onClickView?: (viewId: string) => void;
+  onClickSpace?: (viewId: string) => void;
+}) {
+  const [hovered, setHovered] = React.useState<boolean>(false);
+  const isExpanded = expandIds.includes(view.view_id);
+  const isPrivate = view.is_private;
+  const renderItem = useMemo(() => {
+    if (!view) return null;
+    const extra = view?.extra;
+    const name = view?.name || '';
+
+    return (
+      <div
+        style={{
+          width,
+        }}
+        onClick={() => {
+          toggleExpand(view.view_id, !isExpanded);
+          onClickSpace?.(view.view_id);
+        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        className={
+          'flex min-h-[30px] w-full cursor-pointer select-none items-center gap-0.5 truncate rounded-[8px] px-1 py-0.5  text-sm hover:bg-fill-content-hover focus:bg-fill-content-hover focus:outline-none'
+        }
+      >
+        <SpaceIcon
+          className={'icon mr-1.5 !h-5 !w-5 !min-w-5'}
+          bgColor={extra?.space_icon_color}
+          value={extra?.space_icon || ''}
+          char={extra?.space_icon ? undefined : name.slice(0, 1)}
+        />
+        <Tooltip title={name} disableInteractive={true}>
+          <div className={'flex flex-1 items-center justify-start gap-1 overflow-hidden text-sm'}>
+            <div className={'truncate font-medium'}>{name}</div>
+
+            {isPrivate && (
+              <div className={'min-h-5 min-w-5 text-base text-text-primary opacity-80'}>
+                <PrivateIcon className='h-5 w-5' />
+              </div>
+            )}
+          </div>
+        </Tooltip>
+        {renderExtra && renderExtra({ hovered, view })}
+      </div>
+    );
+  }, [hovered, isExpanded, isPrivate, onClickSpace, renderExtra, toggleExpand, view, width]);
+
+  const renderChildren = useMemo(() => {
+    return (
+      <div
+        className={'flex transform flex-col gap-2 transition-all'}
+        style={{
+          display: isExpanded ? 'block' : 'none',
+        }}
+      >
+        {view?.children?.map((child) => (
+          <ViewItem
+            key={child.view_id}
+            view={child}
+            width={width}
+            renderExtra={renderExtra}
+            expandIds={expandIds}
+            toggleExpand={toggleExpand}
+            onClickView={onClickView}
+          />
+        ))}
+      </div>
+    );
+  }, [onClickView, isExpanded, view?.children, width, renderExtra, expandIds, toggleExpand]);
+
+  return (
+    <div className={'flex h-fit w-full flex-col'}>
+      {renderItem}
+      {renderChildren}
+    </div>
+  );
+}
+
+export default SpaceItem;

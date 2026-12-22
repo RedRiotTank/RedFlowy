@@ -1,0 +1,24 @@
+name: RedFlowy Web Demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: redflowy-web-demo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, linux, x64, redflowy]
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and redeploy server + web demo
+        run: /opt/compose/redflowy-demo/deploy-web.sh "$GITHUB_WORKSPACE" "$GITHUB_SHA"

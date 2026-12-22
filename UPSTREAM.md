@@ -12,6 +12,8 @@ keeps its original contents unless listed under "Changes made by RedFlowy".
 | AppFlowy Editor Plugins | <https://github.com/AppFlowy-IO/AppFlowy-plugins> | `4efcff720ed01dd4d0f5f88a9f1ff6f79f423caa` | AGPL-3.0 / MPL-2.0 (dual) | `third_party/appflowy-plugins/` |
 | AppFlowy Collab | <https://github.com/AppFlowy-IO/AppFlowy-Collab> | `4dfccefb9e4fd35240107b93fb4b5966295b452e` | AGPL-3.0 | `third_party/appflowy-collab/` |
 | AppFlowy Cloud (client libraries subset) | <https://github.com/AppFlowy-IO/AppFlowy-Cloud> | `592f644a24beb159d45f25a4cabc34621ef7382c` | AGPL-3.0 | `third_party/appflowy-cloud/` |
+| AppFlowy Web | <https://github.com/AppFlowy-IO/AppFlowy-Web> | `14a7f5a2de03efc5ce36304d0d560c0da6b7bdf1` (2025-08-08, compatible with legacy AGPL server) | AGPL-3.0 | `apps/web/` |
+| AppFlowy Cloud (legacy open-source server) | <https://github.com/AppFlowy-IO/AppFlowy-Cloud> | `c5bcfd33edd46ced4a9b4fdb7ddb3bbf8c0326da` | AGPL-3.0 | `services/server/` |
 
 The AppFlowy Cloud revision is the legacy open-source repository that AppFlowy
 itself states is governed by its original AGPL-3.0 license. Only the following
@@ -39,6 +41,16 @@ Excluded from AppFlowy Cloud: all server services (`services/`), `admin_frontend
 `third_party/appflowy-cloud/Cargo.toml` workspace manifest was written to
 declare only these vendored libraries and the workspace dependency versions they
 use, copied from the same upstream revision.
+
+For the self-hostable server (`services/server/`) the full legacy AGPL-3.0
+AppFlowy-Cloud source at `c5bcfd33edd46ced4a9b4fdb7ddb3bbf8c0326da` is vendored.
+Upstream's own README states that this legacy repository's code is governed by
+its original AGPL-3.0 license and that newer self-hosted/server code is a
+separate closed-source commercial codebase. Only the AGPL project source was
+copied; `SELF_HOST_LICENSE_AGREEMENT.md` (a commercial agreement file) and any
+closed-source/commercial code were excluded. GoTrue is built at image build
+time from the open-source MIT-licensed <https://github.com/AppFlowy-IO/auth>
+branch `0.8.0` using `services/server/docker/gotrue/Dockerfile`.
 
 Third-party dependencies are not vendored; they are fetched at build time from
 pub.dev, crates.io and their own public git repositories under the versions
@@ -113,6 +125,32 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    `third_party/appflowy-collab/collab-entity/src/proto/collab.rs` and
    `third_party/appflowy-cloud/libs/collab-rt-entity/src/realtime_proto.rs`, so
    clean checkouts and cached CI builds compile deterministically.
+
+7. **Web client, self-host server and web demo (2026-12-22).**
+   - Imported `AppFlowy-Web` commit `14a7f5a2de03efc5ce36304d0d560c0da6b7bdf1`
+     (AGPL-3.0) into `apps/web/`. Current (Dec 2026) AppFlowy-Web targets the
+     closed-source commercial server APIs (`/api/server-info`, `/view/...`) and
+     is not compatible with the legacy AGPL server; the Aug 2025 web commit is
+     contemporary with the legacy server and works end-to-end (login, workspace,
+     WebSocket v2 sync). Replaced browser title/meta, logos, favicon, OG image
+     and login welcome text with RedFlowy assets; full UI string/template
+     cleanup is pending. Added `apps/web/Dockerfile.redflowy` building the web
+     client with the deployment's public URLs (AF_BASE_URL/AF_GOTRUE_URL/
+     AF_WS_URL/AF_WS_V2_URL).
+   - Imported the legacy open-source `AppFlowy-Cloud` server source into
+     `services/server/` (AGPL-3.0), added `/api/server-info` and
+     `/api/server-info/auth-providers` compatibility endpoints in
+     `src/api/server_info.rs`, and added RedFlowy Dockerfiles (`Dockerfile.redflowy`,
+     `Dockerfile.runtime`) and a persistent-cache build script
+     (`services/server/Dockerfile.redflowy`) and an idempotent SQL migration
+     runner (`services/server/scripts/migrate.sh`). Excluded
+     `SELF_HOST_LICENSE_AGREEMENT.md` and no commercial/closed-source code is
+     used.
+   - Added `deploy/compose/` (server + web + GoTrue + Postgres + Redis + MinIO +
+     internal nginx), `deploy/build-images.sh` and self-hosting notes.
+   - Added `.github/workflows/web-demo.yml` to rebuild and redeploy the web
+     server + web client demo on every push to `main`; the old KasmVNC
+     desktop-stream demo (`demo.yml`) is disabled and removed from the server.
 
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets

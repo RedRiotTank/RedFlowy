@@ -1,0 +1,13 @@
+FROM debian:bookworm-slim AS runtime
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates curl postgresql-client \
+    && update-ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY appflowy_cloud /usr/local/bin/appflowy_cloud
+COPY migrations /app/migrations
+ENV APP_ENVIRONMENT=production \
+    RUST_BACKTRACE=1 \
+    PORT=8000
+EXPOSE 8000
+CMD ["appflowy_cloud"]

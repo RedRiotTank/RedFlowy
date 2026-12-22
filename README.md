@@ -30,7 +30,10 @@ one place.
 ## Repository layout
 
 ```
-frontend/                  AppFlowy Flutter app + Rust backend (from AppFlowy)
+frontend/                  Desktop app: Flutter + Rust backend (from AppFlowy)
+apps/web/                  RedFlowy Web client (TypeScript, based on AppFlowy-Web)
+services/server/           RedFlowy Server (Rust, based on legacy AppFlowy-Cloud)
+deploy/                    Self-hosting Docker Compose stack and build scripts
 third_party/
   appflowy-editor/         AppFlowy Editor (AGPL-3.0 / MPL-2.0)
   appflowy-board/          AppFlowy Board (AGPL-3.0 / MPL-2.0)
@@ -45,9 +48,13 @@ BUILD.md                   Build instructions for Linux desktop
 
 ## Live demo
 
-A browser-accessible demo of the Linux build is available at
-<https://demo.redflowy.redriottank.com>. It is rebuilt and redeployed
-automatically on every push to `main` via GitHub Actions.
+A browser-accessible demo of the RedFlowy web client + self-hosted server is
+available at <https://demo.redflowy.redriottank.com>. It is rebuilt and
+redeployed automatically on every push to `main` via GitHub Actions.
+
+See [deploy/README.md](deploy/README.md) for the self-hosting stack (server +
+web + GoTrue + Postgres + Redis + MinIO) and [BUILD.md](BUILD.md) for the Linux
+desktop build.
 
 ## Building
 
