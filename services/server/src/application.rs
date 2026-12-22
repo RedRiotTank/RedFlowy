@@ -61,11 +61,15 @@ use crate::api::invite_code::invite_code_scope;
 use crate::api::metrics::metrics_scope;
 use crate::api::search::search_scope;
 use crate::api::server_info::{server_info_scope, web_server_info_scope};
+use crate::api::share::share_link_scope;
 use crate::api::template::template_scope;
 use crate::api::user::user_scope;
 use crate::api::workspace::{collab_scope, workspace_scope};
 use crate::api::ws::ws_scope;
 use crate::biz::notification::email::EmailNotificationWorker;
+use crate::biz::collab::collaboration::{
+  RedFlowyCollabAccessControl, RedFlowyRealtimeAccessControl, RedFlowyWorkspaceAccessControl,
+};
 use crate::biz::pg_listener::PgListeners;
 use crate::biz::workspace::publish::{
   PublishedCollabPostgresStore, PublishedCollabS3StoreWithPostgresFallback, PublishedCollabStore,
@@ -167,6 +171,7 @@ pub async fn run_actix_server(
       .service(data_import_scope())
       .service(access_request_scope())
       .service(sharing_scope())
+      .service(share_link_scope())
       .route("/health", web::get().to(health_check))
       .app_data(Data::new(state.metrics.registry.clone()))
       .app_data(Data::new(state.metrics.request_metrics.clone()))
@@ -272,18 +277,28 @@ pub async fn init_state(config: &Config) -> Result<AppState, Error> {
   .await?;
 
   let user_cache = UserCache::new(pg_pool.clone()).await;
-  let collab_access_control: Arc<dyn CollabAccessControl> =
+  let collab_access_control_inner: Arc<dyn CollabAccessControl> =
     if config.access_control.is_enabled && config.access_control.enable_collab_access_control {
       Arc::new(CollabAccessControlImpl::new(access_control.clone()))
     } else {
       Arc::new(NoOpsCollabAccessControlImpl::new())
     };
-  let workspace_access_control: Arc<dyn WorkspaceAccessControl> =
+  let collab_access_control: Arc<dyn CollabAccessControl> =
+    Arc::new(RedFlowyCollabAccessControl::new(
+      collab_access_control_inner,
+      pg_pool.clone(),
+    ));
+  let workspace_access_control_inner: Arc<dyn WorkspaceAccessControl> =
     if config.access_control.is_enabled && config.access_control.enable_workspace_access_control {
       Arc::new(WorkspaceAccessControlImpl::new(access_control.clone()))
     } else {
       Arc::new(NoOpsWorkspaceAccessControlImpl::new())
     };
+  let workspace_access_control: Arc<dyn WorkspaceAccessControl> =
+    Arc::new(RedFlowyWorkspaceAccessControl::new(
+      workspace_access_control_inner,
+      pg_pool.clone(),
+    ));
 
   // thread pool
   let thread_pool = Arc::new(
@@ -294,12 +309,17 @@ pub async fn init_state(config: &Config) -> Result<AppState, Error> {
       .expect("Failed to create collab thread pool"),
   );
 
-  let realtime_access_control: Arc<dyn RealtimeAccessControl> =
+  let realtime_access_control_inner: Arc<dyn RealtimeAccessControl> =
     if config.access_control.is_enabled && config.access_control.enable_realtime_access_control {
       Arc::new(RealtimeCollabAccessControlImpl::new(access_control))
     } else {
       Arc::new(NoOpsRealtimeCollabAccessControlImpl::new())
     };
+  let realtime_access_control: Arc<dyn RealtimeAccessControl> =
+    Arc::new(RedFlowyRealtimeAccessControl::new(
+      realtime_access_control_inner,
+      pg_pool.clone(),
+    ));
   let collab_cache = CollabCache::new(
     thread_pool.clone(),
     redis_conn_manager.clone(),

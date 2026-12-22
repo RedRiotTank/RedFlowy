@@ -6,6 +6,7 @@ import { ChangePassword } from '@/components/login/ChangePassword';
 import CheckEmail from '@/components/login/CheckEmail';
 import CheckEmailResetPassword from '@/components/login/CheckEmailResetPassword';
 import { LOGIN_ACTION } from '@/components/login/const';
+import SignUp from '@/components/login/SignUp';
 import { EnterPassword } from '@/components/login/EnterPassword';
 import { ForgotPassword } from '@/components/login/ForgotPassword';
 import { AFConfigContext } from '@/components/main/app.hooks';
@@ -40,6 +41,8 @@ function LoginPage() {
         return <CheckEmailResetPassword email={email} redirectTo={redirectTo} />;
       case LOGIN_ACTION.CHANGE_PASSWORD:
         return <ChangePassword email={email} redirectTo={redirectTo} />;
+      case LOGIN_ACTION.SIGN_UP:
+        return <SignUp redirectTo={redirectTo} />;
       default:
         return <Login redirectTo={redirectTo} />;
     }

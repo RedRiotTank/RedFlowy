@@ -1,3 +1,4 @@
+pub mod collaboration;
 pub mod database;
 pub mod folder_view;
 pub mod ops;

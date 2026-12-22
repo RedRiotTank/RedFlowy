@@ -1,3 +1,4 @@
+use crate::api::share as share_api;
 use crate::api::util::{client_version_from_headers, realtime_user_for_web_request, PayloadReader};
 use crate::api::util::{compress_type_from_header_value, device_id_from_headers};
 use crate::api::ws::RealtimeServerAddr;
@@ -419,6 +420,24 @@ pub fn workspace_scope() -> Scope {
         .route(web::delete().to(delete_workspace_invite_code_handler))
         .route(web::post().to(post_workspace_invite_code_handler)),
     )
+    .service(
+      web::resource("/{workspace_id}/share-links")
+        .route(web::get().to(share_api::list_share_links_handler))
+        .route(web::post().to(share_api::create_share_link_handler)),
+    )
+    .service(
+      web::resource("/{workspace_id}/share-links/{token}")
+        .route(web::delete().to(share_api::revoke_share_link_handler)),
+    )
+    .service(
+      web::resource("/{workspace_id}/page-view/{view_id}/privacy")
+        .route(web::get().to(share_api::get_view_privacy_handler))
+        .route(web::put().to(share_api::set_view_privacy_handler)),
+    )
+    .service(
+      web::resource("/{workspace_id}/invitations")
+        .route(web::get().to(share_api::list_pending_invitations_handler)),
+    )
 }
 
 pub fn collab_scope() -> Scope {
@@ -515,9 +534,8 @@ async fn list_workspace_handler(
   let app_version = client_version_from_headers(req.headers())
     .ok()
     .and_then(|s| Version::parse(s).ok());
-  let exclude_guest = app_version
-    .map(|s| s < Version::new(0, 9, 4))
-    .unwrap_or(true);
+  let _ = app_version;
+  let exclude_guest = false;
   let QueryWorkspaceParam {
     include_member_count,
     include_role,
@@ -673,7 +691,7 @@ async fn get_workspace_members_handler(
   let workspace_id = workspace_id.into_inner();
   state
     .workspace_access_control
-    .enforce_role_weak(&uid, &workspace_id, AFRole::Guest)
+    .enforce_action(&uid, &workspace_id, Action::Read)
     .await?;
   let requester_member_info =
     workspace::ops::get_workspace_member(uid, &state.pg_pool, &workspace_id).await?;
@@ -718,6 +736,9 @@ async fn remove_workspace_member_handler(
     state.workspace_access_control.clone(),
   )
   .await?;
+  for email in &member_emails {
+    let _ = share_api::cleanup_guest_data_for_removed_member(&state.pg_pool, &workspace_id, email).await;
+  }
 
   Ok(AppResponse::Ok().into())
 }
@@ -1386,6 +1407,10 @@ async fn post_space_handler(
 ) -> Result<Json<AppResponse<Space>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let workspace_uuid = path.into_inner();
+  state
+    .workspace_access_control
+    .enforce_role_weak(&uid, &workspace_uuid, AFRole::Member)
+    .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   let space = create_space(
     &state,
@@ -1411,6 +1436,10 @@ async fn update_space_handler(
 ) -> Result<Json<AppResponse<Space>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  state
+    .workspace_access_control
+    .enforce_role_weak(&uid, &workspace_uuid, AFRole::Member)
+    .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   update_space(
     &state,
@@ -1436,6 +1465,10 @@ async fn post_folder_view_handler(
 ) -> Result<Json<AppResponse<Page>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let workspace_uuid = path.into_inner();
+  state
+    .workspace_access_control
+    .enforce_role_weak(&uid, &workspace_uuid, AFRole::Member)
+    .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   let page = create_folder_view(
     &state,
@@ -1448,6 +1481,13 @@ async fn post_folder_view_handler(
     payload.database_id,
   )
   .await?;
+  let _ = share_api::inherit_parent_privacy_for_new_view(
+    &state,
+    &workspace_uuid,
+    &payload.parent_view_id,
+    &page.view_id,
+  )
+  .await;
   Ok(Json(AppResponse::Ok().with_data(page)))
 }
 
@@ -1460,6 +1500,14 @@ async fn post_page_view_handler(
 ) -> Result<Json<AppResponse<Page>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let workspace_uuid = path.into_inner();
+  biz::collab::collaboration::enforce_view_or_workspace_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &payload.parent_view_id,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   let page = create_page(
     &state,
@@ -1473,6 +1521,13 @@ async fn post_page_view_handler(
     payload.collab_id,
   )
   .await?;
+  let _ = share_api::inherit_parent_privacy_for_new_view(
+    &state,
+    &workspace_uuid,
+    &payload.parent_view_id,
+    &page.view_id,
+  )
+  .await;
   Ok(Json(AppResponse::Ok().with_data(page)))
 }
 
@@ -1505,6 +1560,14 @@ async fn append_block_to_page_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   let serde_blocks: Vec<Result<SerdeBlock, AppError>> = payload
     .blocks
@@ -1530,6 +1593,14 @@ async fn move_page_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   move_page(
     &state,
@@ -1575,6 +1646,14 @@ async fn duplicate_page_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &view_id,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   let suffix = payload.suffix.as_deref().unwrap_or(" (Copy)").to_string();
   duplicate_view_tree_and_collab(&state, user, workspace_uuid, view_id, &suffix).await?;
@@ -1590,6 +1669,14 @@ async fn move_page_to_trash_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   move_page_to_trash(&state, user, workspace_uuid, &view_id).await?;
   Ok(Json(AppResponse::Ok()))
@@ -1604,6 +1691,14 @@ async fn restore_page_from_trash_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   restore_page_from_trash(&state, user, workspace_uuid, &view_id).await?;
   Ok(Json(AppResponse::Ok()))
@@ -1634,6 +1729,10 @@ async fn restore_all_pages_from_trash_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let workspace_uuid = path.into_inner();
+  state
+    .workspace_access_control
+    .enforce_action(&uid, &workspace_uuid, Action::Write)
+    .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   restore_all_pages_from_trash(&state, user, workspace_uuid).await?;
   Ok(Json(AppResponse::Ok()))
@@ -1757,6 +1856,14 @@ async fn post_page_database_view_handler(
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &view_id,
+    Action::Write,
+  )
+  .await?;
   create_database_view(
     &state,
     user,
@@ -1779,6 +1886,14 @@ async fn update_page_view_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let icon = payload.icon.as_ref();
   let is_locked = payload.is_locked;
   let extra = payload
@@ -1810,6 +1925,14 @@ async fn update_page_name_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   update_page_name(&state, user, workspace_uuid, &view_id, &payload.name).await?;
   Ok(Json(AppResponse::Ok()))
@@ -1825,6 +1948,14 @@ async fn update_page_icon_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let icon = &payload.icon;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   update_page_icon(&state, user, workspace_uuid, &view_id, Some(icon)).await?;
@@ -1841,6 +1972,14 @@ async fn update_page_extra_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   update_page_extra(&state, user, workspace_uuid, &view_id, &payload.extra).await?;
   Ok(Json(AppResponse::Ok()))
@@ -1855,6 +1994,14 @@ async fn remove_page_icon_handler(
 ) -> Result<Json<AppResponse<()>>> {
   let uid = state.user_cache.get_user_uid(&user_uuid).await?;
   let (workspace_uuid, view_id) = path.into_inner();
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &Uuid::parse_str(&view_id).map_err(|e| AppError::InvalidRequest(e.to_string()))?,
+    Action::Write,
+  )
+  .await?;
   let user = realtime_user_for_web_request(req.headers(), uid)?;
   update_page_icon(&state, user, workspace_uuid, &view_id, None).await?;
   Ok(Json(AppResponse::Ok()))
@@ -1871,6 +2018,14 @@ async fn get_page_view_handler(
     .get_user_uid(&user_uuid)
     .await
     .map_err(AppResponseError::from)?;
+  biz::collab::collaboration::enforce_view_action(
+    &state,
+    uid,
+    &workspace_uuid,
+    &view_id,
+    Action::Read,
+  )
+  .await?;
 
   let page_collab = get_page_view_collab(
     &state.pg_pool,
@@ -2473,7 +2628,7 @@ async fn get_workspace_folder_handler(
   // that the user is at least a member of the workspace, not just a guest.
   state
     .workspace_access_control
-    .enforce_role_weak(&uid, &workspace_id, AFRole::Member)
+    .enforce_action(&uid, &workspace_id, Action::Read)
     .await?;
   let root_view_id = query.root_view_id.unwrap_or(workspace_id);
   let folder_view = biz::collab::ops::get_user_workspace_structure(
@@ -2482,6 +2637,13 @@ async fn get_workspace_folder_handler(
     workspace_id,
     depth,
     &root_view_id,
+  )
+  .await?;
+  let folder_view = biz::collab::collaboration::filter_folder_view_for_user(
+    &state.pg_pool,
+    &workspace_id,
+    uid,
+    folder_view,
   )
   .await?;
   Ok(Json(AppResponse::Ok().with_data(folder_view)))

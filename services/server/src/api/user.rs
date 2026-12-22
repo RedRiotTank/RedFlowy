@@ -65,9 +65,9 @@ async fn get_user_workspace_info_handler(
   let app_version = client_version_from_headers(req.headers())
     .ok()
     .and_then(|s| Version::parse(s).ok());
-  let exclude_guest = app_version
-    .map(|s| s < Version::new(0, 9, 4))
-    .unwrap_or(true);
+  let _ = app_version;
+  // RedFlowy: include guest share-link workspaces for the web client.
+  let exclude_guest = false;
 
   let info = get_user_workspace_info(&state.pg_pool, &uuid, exclude_guest).await?;
   Ok(AppResponse::Ok().with_data(info).into())

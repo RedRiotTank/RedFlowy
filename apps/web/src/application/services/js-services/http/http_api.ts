@@ -5,10 +5,18 @@ import { omit } from 'lodash-es';
 import { nanoid } from 'nanoid';
 
 import { GlobalComment, Reaction } from '@/application/comment.type';
-import { initGrantService, refreshToken } from '@/application/services/js-services/http/gotrue';
+import {
+  initGrantService,
+  persistSession,
+  refreshToken,
+  signInWithPasswordRaw,
+  signUpWithPasswordRaw,
+} from '@/application/services/js-services/http/gotrue';
 import { blobToBytes } from '@/application/services/js-services/http/utils';
 import { AFCloudConfig } from '@/application/services/services.type';
-import { getTokenParsed, invalidToken } from '@/application/session/token';
+import { afterAuth } from '@/application/session/sign_in';
+import { getTokenParsed, invalidToken, refreshToken as refreshSessionToken } from '@/application/session/token';
+import { emit, EventType } from '@/application/session';
 import {
   Template,
   TemplateCategory,
@@ -33,12 +41,16 @@ import {
   GuestInvitation,
   Invitation,
   MentionablePerson,
+  PendingInvitation,
   PublishViewPayload,
   QuickNote,
   QuickNoteEditorData,
   RequestAccessInfoStatus,
   Role,
   RowId,
+  ShareAccessLevel,
+  ShareLink,
+  ShareLinkInfo,
   SubscriptionInterval,
   SubscriptionPlan,
   Subscriptions,
@@ -49,6 +61,9 @@ import {
   UpdateWorkspacePayload,
   UploadPublishNamespacePayload,
   User,
+  ViewPrivacyInfo,
+  SharedViewDetails,
+  WorkspaceInviteCode,
   View,
   ViewId,
   ViewInfo,
@@ -195,6 +210,105 @@ export async function verifyToken(accessToken: string) {
   }
 
   return Promise.reject(data);
+}
+
+export async function signInWithPassword(params: { email: string; password: string }) {
+  try {
+    const data = await signInWithPasswordRaw(params);
+
+    refreshSessionToken(JSON.stringify(data));
+    await verifyToken(data.access_token);
+    emit(EventType.SESSION_VALID);
+    afterAuth();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (e: any) {
+    emit(EventType.SESSION_INVALID);
+    return Promise.reject(e);
+  }
+}
+
+export async function signUpWithPassword(params: { email: string; password: string }) {
+  try {
+    const data = await signUpWithPasswordRaw(params);
+
+    refreshSessionToken(JSON.stringify(data));
+    await verifyToken(data.access_token);
+    emit(EventType.SESSION_VALID);
+    afterAuth();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (e: any) {
+    emit(EventType.SESSION_INVALID);
+    return Promise.reject(e);
+  }
+}
+
+interface StoredGuestAccount {
+  email: string;
+  password: string;
+}
+
+const GUEST_ACCOUNT_STORAGE_KEY = 'redflowy_guest_account_v1';
+
+function getOrCreateGuestAccount(): StoredGuestAccount {
+  try {
+    const stored = localStorage.getItem(GUEST_ACCOUNT_STORAGE_KEY);
+
+    if (stored) {
+      const parsed = JSON.parse(stored) as StoredGuestAccount;
+
+      if (parsed?.email && parsed?.password) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  const random = () => {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+      return crypto.randomUUID().replace(/-/g, '');
+    }
+    return `${Date.now()}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+  };
+
+  const account = {
+    email: `guest-${random()}@guest.redflowy.local`,
+    password: `guest-${random()}-${random()}`,
+  };
+
+  try {
+    localStorage.setItem(GUEST_ACCOUNT_STORAGE_KEY, JSON.stringify(account));
+  } catch {
+    // ignore storage errors
+  }
+
+  return account;
+}
+
+/**
+ * Creates or resumes a lightweight guest session in GoTrue without sending the
+ * visitor through the permanent account signup UI.
+ */
+export async function startGuestSession() {
+  const account = getOrCreateGuestAccount();
+  let data;
+
+  try {
+    data = await signUpWithPasswordRaw(account);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (signUpError: any) {
+    try {
+      data = await signInWithPasswordRaw(account);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (signInError: any) {
+      throw signInError?.message ? signInError : signUpError;
+    }
+  }
+
+  refreshSessionToken(JSON.stringify(data));
+  await verifyToken(data.access_token);
+  emit(EventType.SESSION_VALID);
+  return data;
 }
 
 export async function getCurrentUser(): Promise<User> {
@@ -1707,6 +1821,8 @@ export async function inviteMembers(workspaceId: string, emails: string[]) {
   const payload = emails.map((e) => ({
     email: e,
     role: Role.Member,
+    skip_email_send: true,
+    wait_email_send: false,
   }));
 
   const res = await axiosInstance?.post<{
@@ -2152,4 +2268,225 @@ export async function checkIfCollabExists(workspaceId: string, objectId: string)
   }
 
   return Promise.reject(response?.data);
+}
+
+
+// ---------------------------------------------------------------------------
+// RedFlowy collaboration: members, invite codes, share links and page sharing
+// ---------------------------------------------------------------------------
+
+export async function updateWorkspaceMemberRole(workspaceId: string, email: string, role: Role) {
+  const url = `/api/workspace/${workspaceId}/member`;
+
+  const res = await axiosInstance?.put<{ code: number; message: string }>(url, {
+    email,
+    role,
+  });
+
+  if (res?.data.code === 0) {
+    return;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function removeWorkspaceMembers(workspaceId: string, emails: string[]) {
+  const url = `/api/workspace/${workspaceId}/member`;
+
+  const res = await axiosInstance?.delete<{ code: number; message: string }>(url, {
+    data: emails.map((email) => [email]),
+  });
+
+  if (res?.data.code === 0) {
+    return;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function getPendingInvitations(workspaceId: string): Promise<PendingInvitation[]> {
+  const url = `/api/workspace/${workspaceId}/invitations`;
+  const res = await axiosInstance?.get<{ code: number; data: PendingInvitation[]; message: string }>(url);
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function getWorkspaceInviteCode(workspaceId: string): Promise<WorkspaceInviteCode> {
+  const url = `/api/workspace/${workspaceId}/invite-code`;
+  const res = await axiosInstance?.get<{ code: number; data: WorkspaceInviteCode; message: string }>(url);
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function createWorkspaceInviteCode(
+  workspaceId: string,
+  validityPeriodHours?: number
+): Promise<WorkspaceInviteCode> {
+  const url = `/api/workspace/${workspaceId}/invite-code`;
+  const res = await axiosInstance?.post<{ code: number; data: WorkspaceInviteCode; message: string }>(url, {
+    validity_period_hours: validityPeriodHours,
+  });
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function deleteWorkspaceInviteCode(workspaceId: string) {
+  const url = `/api/workspace/${workspaceId}/invite-code`;
+  const res = await axiosInstance?.delete<{ code: number; message: string }>(url);
+
+  if (res?.data.code === 0) {
+    return;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function getShareLinkInfo(token: string): Promise<ShareLinkInfo> {
+  const url = `/api/share-links/${encodeURIComponent(token)}`;
+  const res = await axiosInstance?.get<{ code: number; data: ShareLinkInfo; message: string }>(url);
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function acceptShareLink(token: string): Promise<{ workspace_id: string; view_id: string | null }> {
+  const url = `/api/share-links/${encodeURIComponent(token)}/accept`;
+  const res = await axiosInstance?.post<{
+    code: number;
+    data: { workspace_id: string; view_id: string | null; access_level: ShareAccessLevel };
+    message: string;
+  }>(url);
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function getShareLinks(workspaceId: string, viewId?: string): Promise<ShareLink[]> {
+  const url = `/api/workspace/${workspaceId}/share-links`;
+  const res = await axiosInstance?.get<{ code: number; data: ShareLink[]; message: string }>(url, {
+    params: viewId ? { view_id: viewId } : undefined,
+  });
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function createShareLink(
+  workspaceId: string,
+  payload: { view_id?: string | null; access_level: ShareAccessLevel }
+): Promise<ShareLink> {
+  const url = `/api/workspace/${workspaceId}/share-links`;
+  const res = await axiosInstance?.post<{ code: number; data: ShareLink; message: string }>(url, {
+    view_id: payload.view_id || null,
+    access_level: payload.access_level,
+  });
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function revokeShareLink(workspaceId: string, token: string) {
+  const url = `/api/workspace/${workspaceId}/share-links/${encodeURIComponent(token)}`;
+  const res = await axiosInstance?.delete<{ code: number; message: string }>(url);
+
+  if (res?.data.code === 0) {
+    return;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function getViewPrivacy(workspaceId: string, viewId: string): Promise<ViewPrivacyInfo> {
+  const url = `/api/workspace/${workspaceId}/page-view/${viewId}/privacy`;
+  const res = await axiosInstance?.get<{ code: number; data: ViewPrivacyInfo; message: string }>(url);
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function setViewPrivacy(workspaceId: string, viewId: string, isPrivate: boolean): Promise<ViewPrivacyInfo> {
+  const url = `/api/workspace/${workspaceId}/page-view/${viewId}/privacy`;
+  const res = await axiosInstance?.put<{ code: number; data: ViewPrivacyInfo; message: string }>(url, {
+    is_private: isPrivate,
+  });
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function getViewShareDetails(workspaceId: string, viewId: string): Promise<SharedViewDetails> {
+  const url = `/api/sharing/workspace/${workspaceId}/view/${viewId}/access-details`;
+  const res = await axiosInstance?.post<{ code: number; data: SharedViewDetails; message: string }>(url, {
+    ancestor_view_ids: [],
+  });
+
+  if (res?.data.code === 0 && res.data.data) {
+    return res.data.data;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function shareViewWithUsers(
+  workspaceId: string,
+  viewId: string,
+  emails: string[],
+  accessLevel: ShareAccessLevel
+) {
+  const url = `/api/sharing/workspace/${workspaceId}/view`;
+  const res = await axiosInstance?.put<{ code: number; message: string }>(url, {
+    view_id: viewId,
+    emails,
+    access_level: accessLevel,
+    auto_confirm: true,
+  });
+
+  if (res?.data.code === 0) {
+    return;
+  }
+
+  return Promise.reject(res?.data);
+}
+
+export async function revokeViewShareAccess(workspaceId: string, viewId: string, emails: string[]) {
+  const url = `/api/sharing/workspace/${workspaceId}/view/${viewId}/revoke-access`;
+  const res = await axiosInstance?.post<{ code: number; message: string }>(url, {
+    emails,
+  });
+
+  if (res?.data.code === 0) {
+    return;
+  }
+
+  return Promise.reject(res?.data);
 }

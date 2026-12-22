@@ -153,6 +153,34 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
      server + web client demo on every push to `main`; the old KasmVNC
      desktop-stream demo (`demo.yml`) is disabled and removed from the server.
 
+8. **Collaboration MVP: accounts, invite links, guest links and page sharing (2026-12-22).**
+   - Web client (`apps/web/`): added account creation (`SignUp`) and password-first
+     login; added a workspace collaboration dialog (members, invite by email,
+     invite links, view-only/edit guest links, revoke links); replaced the
+     placeholder page share panel with private-page toggles, account sharing,
+     per-page view/edit guest links and access revocation; added the public
+     `/share/:token` guest landing page that can create a lightweight guest
+     session without sending the visitor through signup; added read-only mode
+     for view-only guest links.
+   - Server (`services/server/`): added migration
+     `20250725000000_collaboration.sql` (`af_share_link`,
+     `af_share_link_acceptance`, `af_workspace_guest`, `af_view_privacy`,
+     `af_view_share_grant`); implemented the previously stubbed sharing
+     endpoints (`src/api/guest.rs`) and new share-link/privacy endpoints
+     (`src/api/share.rs`); added server-side access-control wrappers in
+     `src/biz/collab/collaboration.rs` that enforce per-view privacy/grants,
+     guest read-only/edit levels, and restricted page-link guests in HTTP
+     collab storage and realtime WebSocket sync; filtered the workspace folder
+     tree for private pages and restricted guests; enforced view-level write
+     permissions on page metadata operations and guarded missing page/folder
+     mutation handlers; included guest workspaces in `/api/user/workspace` and
+     `/api/workspace` for the web client; blocked unauthorized `batch_get_collab`
+     reads; extended workspace member removal/leave cleanup for guest records
+     and share-link acceptances; added pending-invitation listing for the UI.
+   - All new functionality is implemented in RedFlowy code on top of the
+     open-source AGPL/MPL/MIT components listed above; no proprietary or
+     commercial AppFlowy code was used.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

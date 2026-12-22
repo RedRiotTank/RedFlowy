@@ -308,16 +308,30 @@ impl CollabStore for CollabStoreImpl {
 
   async fn batch_get_collab(
     &self,
-    _uid: &i64,
+    uid: &i64,
     workspace_id: Uuid,
     queries: Vec<QueryCollab>,
   ) -> HashMap<Uuid, QueryCollabResult> {
     if queries.is_empty() {
       return HashMap::new();
     }
+    let mut allowed_queries = Vec::with_capacity(queries.len());
+    for query in queries {
+      if self
+        .access_control
+        .enforce_action(&workspace_id, uid, &query.object_id, Action::Read)
+        .await
+        .is_ok()
+      {
+        allowed_queries.push(query);
+      }
+    }
+    if allowed_queries.is_empty() {
+      return HashMap::new();
+    }
     self
       .cache
-      .batch_get_full_collab(&workspace_id, queries, None, EncoderVersion::V1)
+      .batch_get_full_collab(&workspace_id, allowed_queries, None, EncoderVersion::V1)
       .await
   }
 

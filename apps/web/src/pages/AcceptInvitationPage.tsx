@@ -1,4 +1,4 @@
-import { HTMLAttributes, useCallback, useEffect, useMemo, useState } from 'react';
+import { HTMLAttributes, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { ERROR_CODE } from '@/application/constants';
 import { Invitation } from '@/application/types';
 import { ReactComponent as SuccessLogo } from '@/assets/icons/success_logo.svg';
-import { useCurrentUser, useService } from '@/components/main/app.hooks';
+import { AFConfigContext, useCurrentUser, useService } from '@/components/main/app.hooks';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { ErrorPage } from '@/components/_shared/landing-page/ErrorPage';
@@ -20,6 +20,7 @@ function AcceptInvitationPage() {
   const [searchParams] = useSearchParams();
   const invitationId = searchParams.get('invited_id');
   const service = useService();
+  const isAuthenticated = useContext(AFConfigContext)?.isAuthenticated || false;
   const [invitation, setInvitation] = useState<Invitation>();
   const { t } = useTranslation();
   const [hasJoined, setHasJoined] = useState(false);
@@ -60,8 +61,12 @@ function AcceptInvitationPage() {
   }, [invitationId, service]);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      window.location.href = `/login?redirectTo=${encodeURIComponent(window.location.href)}`;
+      return;
+    }
     void loadInvitation();
-  }, [loadInvitation]);
+  }, [isAuthenticated, loadInvitation]);
 
   const workspace = useMemo(() => {
     if (!invitation) return;

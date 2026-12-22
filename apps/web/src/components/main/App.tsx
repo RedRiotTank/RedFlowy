@@ -12,6 +12,7 @@ const AsTemplatePage = lazy(() => import('@/pages/AsTemplatePage'));
 const AcceptInvitationPage = lazy(() => import('@/pages/AcceptInvitationPage'));
 const AfterPaymentPage = lazy(() => import('@/pages/AfterPaymentPage'));
 const ImportPage = lazy(() => import('@/pages/ImportPage'));
+const ShareLinkPage = lazy(() => import('@/pages/ShareLinkPage'));
 
 import '@/styles/app.scss';
 import { Toaster } from '../ui/sonner';
@@ -22,6 +23,10 @@ const AppMain = withAppWrapper(() => {
       <Route
         path={'/:namespace/:publishName'}
         element={<PublishPage />}
+      />
+      <Route
+        path={'/share/:token'}
+        element={<Suspense><ShareLinkPage /></Suspense>}
       />
       <Route
         path={'/login'}

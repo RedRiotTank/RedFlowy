@@ -44,38 +44,90 @@ export async function refreshToken(refresh_token: string) {
   return newToken;
 }
 
-export async function signInWithPassword(params: { email: string; password: string; redirectTo: string }) {
+export interface GoTrueTokenResponse {
+  access_token: string;
+  expires_in?: number;
+  expires_at?: number;
+  refresh_token: string;
+  user?: {
+    id: string;
+    email: string;
+  };
+}
+
+function normalizeTokenResponse(data: GoTrueTokenResponse): GoTrueTokenResponse {
+  if (!data.expires_at) {
+    data.expires_at = Math.floor(Date.now() / 1000) + (data.expires_in || 604800);
+  }
+  return data;
+}
+
+export async function signInWithPasswordRaw(params: { email: string; password: string }) {
   try {
-    const response = await axiosInstance?.post<{
-      access_token: string;
-      expires_at: number;
-      refresh_token: string;
-    }>('/token?grant_type=password', {
+    const response = await axiosInstance?.post<GoTrueTokenResponse>('/token?grant_type=password', {
       email: params.email,
       password: params.password,
     });
 
-    const data = response?.data;
-
-    if (data) {
-      refreshSessionToken(JSON.stringify(data));
-      emit(EventType.SESSION_VALID);
-      afterAuth();
-    } else {
-      emit(EventType.SESSION_INVALID);
+    if (!response?.data?.access_token) {
       return Promise.reject({
         code: -1,
         message: 'Failed to sign in with password',
       });
     }
-    // eslint-disable-next-line
+
+    return normalizeTokenResponse(response.data);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (e: any) {
-    emit(EventType.SESSION_INVALID);
+    const message =
+      e?.response?.data?.msg ||
+      e?.response?.data?.error_description ||
+      e?.response?.data?.error ||
+      e?.message ||
+      'Incorrect email or password. Please try again.';
     return Promise.reject({
-      code: -1,
-      message: 'Incorrect password. Please try again.',
+      code: e?.response?.status || -1,
+      message: message === 'Invalid login credentials' ? 'Incorrect email or password. Please try again.' : message,
     });
   }
+}
+
+export async function signUpWithPasswordRaw(params: { email: string; password: string }) {
+  try {
+    const response = await axiosInstance?.post<GoTrueTokenResponse>('/signup', {
+      email: params.email,
+      password: params.password,
+    });
+
+    if (!response?.data?.access_token) {
+      return Promise.reject({
+        code: -1,
+        message: 'Account created, but no session was returned. Please sign in.',
+      });
+    }
+
+    return normalizeTokenResponse(response.data);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (e: any) {
+    const message =
+      e?.response?.data?.msg ||
+      e?.response?.data?.error_description ||
+      e?.response?.data?.error ||
+      e?.message ||
+      'Could not create account';
+    return Promise.reject({
+      code: e?.response?.status || -1,
+      message:
+        message === 'User already registered' || message === 'A user with this email address has already been registered'
+          ? 'An account with this email already exists. Please sign in instead.'
+          : message,
+    });
+  }
+}
+
+export function persistSession(data: GoTrueTokenResponse) {
+  refreshSessionToken(JSON.stringify(normalizeTokenResponse(data)));
+  emit(EventType.SESSION_VALID);
 }
 
 export async function forgotPassword(params: { email: string }) {

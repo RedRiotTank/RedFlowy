@@ -27,7 +27,12 @@ import {
   GuestInvitation,
   Invitation,
   MentionablePerson,
+  PendingInvitation,
   PublishViewPayload,
+  ShareAccessLevel,
+  ShareLink,
+  ShareLinkInfo,
+  SharedViewDetails,
   QuickNote,
   QuickNoteEditorData,
   Subscription,
@@ -40,9 +45,11 @@ import {
   UpdateWorkspacePayload,
   UploadPublishNamespacePayload,
   User,
+  ViewPrivacyInfo,
   UserWorkspaceInfo,
   View,
   Workspace,
+  WorkspaceInviteCode,
   WorkspaceMember,
   YDoc,
 } from '@/application/types';
@@ -50,6 +57,7 @@ import {
 export type AFService = PublishService &
   AppService &
   WorkspaceService &
+  CollaborationService &
   TemplateService &
   QuickNoteService &
   AIChatService & {
@@ -85,6 +93,33 @@ export interface WorkspaceService {
   addRecentPages: (workspaceId: string, viewIds: string[]) => Promise<void>;
 }
 
+export interface CollaborationService {
+  getShareLinkInfo: (token: string) => Promise<ShareLinkInfo>;
+  acceptShareLink: (token: string) => Promise<{ workspace_id: string; view_id: string | null }>;
+  getShareLinks: (workspaceId: string, viewId?: string) => Promise<ShareLink[]>;
+  createShareLink: (
+    workspaceId: string,
+    payload: { view_id?: string | null; access_level: ShareAccessLevel }
+  ) => Promise<ShareLink>;
+  revokeShareLink: (workspaceId: string, token: string) => Promise<void>;
+  getViewPrivacy: (workspaceId: string, viewId: string) => Promise<ViewPrivacyInfo>;
+  setViewPrivacy: (workspaceId: string, viewId: string, isPrivate: boolean) => Promise<ViewPrivacyInfo>;
+  getViewShareDetails: (workspaceId: string, viewId: string) => Promise<SharedViewDetails>;
+  shareViewWithUsers: (
+    workspaceId: string,
+    viewId: string,
+    emails: string[],
+    accessLevel: ShareAccessLevel
+  ) => Promise<void>;
+  revokeViewShareAccess: (workspaceId: string, viewId: string, emails: string[]) => Promise<void>;
+  updateWorkspaceMemberRole: (workspaceId: string, email: string, role: string) => Promise<void>;
+  removeWorkspaceMembers: (workspaceId: string, emails: string[]) => Promise<void>;
+  getPendingInvitations: (workspaceId: string) => Promise<PendingInvitation[]>;
+  getWorkspaceInviteCode: (workspaceId: string) => Promise<WorkspaceInviteCode>;
+  createWorkspaceInviteCode: (workspaceId: string, validityPeriodHours?: number) => Promise<WorkspaceInviteCode>;
+  deleteWorkspaceInviteCode: (workspaceId: string) => Promise<void>;
+}
+
 export interface AppService {
   getPageDoc: (workspaceId: string, viewId: string, errorCallback?: (error: { code: number }) => void) => Promise<YDoc>;
   createRowDoc: (rowKey: string) => Promise<YDoc>;
@@ -104,6 +139,8 @@ export interface AppService {
     type?: 'magiclink' | 'recovery';
   }) => Promise<void>;
   signInWithPassword: (params: { email: string; password: string; redirectTo: string }) => Promise<void>;
+  signUpWithPassword: (params: { email: string; password: string; redirectTo: string }) => Promise<void>;
+  startGuestSession: () => Promise<void>;
   forgotPassword: (params: { email: string }) => Promise<void>;
   changePassword: (params: { password: string }) => Promise<void>;
   signInGoogle: (params: { redirectTo: string }) => Promise<void>;

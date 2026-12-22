@@ -90,25 +90,31 @@ function EmailLogin({ redirectTo }: { redirectTo: string }) {
           placeholder={t('signIn.pleaseInputYourEmail')}
           onKeyDown={(e) => {
             if (createHotkey(HOT_KEY_NAME.ENTER)(e.nativeEvent)) {
-              void handleSubmitEmail();
+              void handleSubmitPassword(e as unknown as React.MouseEvent<HTMLButtonElement>);
             }
           }}
         />
         {error && <div className={cn('help-text text-xs text-text-error')}>{error}</div>}
       </div>
 
-      <Button onMouseDown={handleSubmitEmail} size={'lg'} className={'w-[320px]'} loading={loading}>
+      <Button onMouseDown={handleSubmitPassword} size={'lg'} className={'w-[320px]'}>
+        {t('signIn.signInWithPassword')}
+      </Button>
+      <Button
+        variant={'link'}
+        onMouseDown={handleSubmitEmail}
+        size={'sm'}
+        className={'w-[320px]'}
+        loading={loading}
+      >
         {loading ? (
           <>
             <Progress />
             {t('loading')}
           </>
         ) : (
-          t('signIn.signInWithEmail')
+          t('signIn.signInWithMagicLink')
         )}
-      </Button>
-      <Button variant={'outline'} onMouseDown={handleSubmitPassword} size={'lg'} className={'w-[320px]'}>
-        {t('signIn.signInWithPassword')}
       </Button>
     </div>
   );

@@ -923,6 +923,61 @@ export interface GuestInvitation {
   is_existing_member: boolean;
 }
 
+export type ShareAccessLevel = 10 | 30 | 50;
+
+export interface ShareLinkInfo {
+  workspace_id: string;
+  workspace_name: string;
+  workspace_icon: string;
+  view_id: string | null;
+  page_name: string | null;
+  access_level: ShareAccessLevel;
+  link_kind: 'workspace' | 'page';
+}
+
+export interface ShareLink {
+  token: string;
+  workspace_id: string;
+  view_id: string | null;
+  access_level: ShareAccessLevel;
+  created_by_uid: number;
+  created_at: string;
+  link_kind: 'workspace' | 'page';
+}
+
+export interface ViewPrivacyInfo {
+  view_id: string;
+  is_private: boolean;
+  owner_uid: number | null;
+  can_manage: boolean;
+}
+
+export interface SharedViewUser {
+  view_id: string;
+  email: string;
+  name: string;
+  access_level: ShareAccessLevel;
+  role: Role;
+  avatar_url: string | null;
+  pending_invitation: boolean;
+}
+
+export interface SharedViewDetails {
+  view_id: string;
+  shared_with: SharedViewUser[];
+}
+
+export interface PendingInvitation {
+  invite_id: string;
+  email: string;
+  role: Role;
+  created_at: string;
+}
+
+export interface WorkspaceInviteCode {
+  code: string | null;
+}
+
 export interface GuestConversionCodeInfo {
   workspace_name: string;
   requester_avatar?: string;

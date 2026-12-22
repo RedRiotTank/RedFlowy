@@ -23,8 +23,8 @@ use database::pg_row::AFWorkspaceMemberRow;
 use database::user::select_uid_from_email;
 use database::workspace::*;
 use database_entity::dto::{
-  AFRole, AFWorkspace, AFWorkspaceInvitation, AFWorkspaceInvitationStatus, AFWorkspaceSettings,
-  GlobalComment, Reaction, WorkspaceMemberProfile, WorkspaceUsage,
+  AFAccessLevel, AFRole, AFWorkspace, AFWorkspaceInvitation, AFWorkspaceInvitationStatus,
+  AFWorkspaceSettings, GlobalComment, Reaction, WorkspaceMemberProfile, WorkspaceUsage,
 };
 
 use crate::biz::authentication::jwt::OptionalUserUuid;
@@ -550,6 +550,21 @@ pub async fn remove_workspace_members(
       workspace_access_control
         .remove_user_from_workspace(&uid, workspace_id)
         .await?;
+      sqlx::query("DELETE FROM af_workspace_guest WHERE workspace_id = $1 AND uid = $2")
+        .bind(workspace_id)
+        .bind(uid)
+        .execute(txn.deref_mut())
+        .await?;
+      sqlx::query("DELETE FROM af_view_share_grant WHERE workspace_id = $1 AND uid = $2")
+        .bind(workspace_id)
+        .bind(uid)
+        .execute(txn.deref_mut())
+        .await?;
+      sqlx::query("DELETE FROM af_share_link_acceptance WHERE workspace_id = $1 AND uid = $2")
+        .bind(workspace_id)
+        .bind(uid)
+        .execute(txn.deref_mut())
+        .await?;
 
       // TODO: Add permission cache invalidation for removed user
       // if let Some(realtime_server) = get_realtime_server_handle() {
@@ -622,6 +637,27 @@ pub async fn update_workspace_member(
     workspace_access_control
       .insert_role(uid, workspace_id, role.clone())
       .await?;
+    if *role == AFRole::Guest {
+      sqlx::query(
+        r#"
+        INSERT INTO af_workspace_guest (workspace_id, uid, workspace_wide, access_level)
+        VALUES ($1, $2, TRUE, $3)
+        ON CONFLICT (workspace_id, uid)
+        DO UPDATE SET workspace_wide = TRUE, access_level = EXCLUDED.access_level
+        "#,
+      )
+      .bind(workspace_id)
+      .bind(uid)
+      .bind(AFAccessLevel::ReadOnly as i32)
+      .execute(pg_pool)
+      .await?;
+    } else {
+      sqlx::query("DELETE FROM af_workspace_guest WHERE workspace_id = $1 AND uid = $2")
+        .bind(workspace_id)
+        .bind(uid)
+        .execute(pg_pool)
+        .await?;
+    }
   }
 
   Ok(())

@@ -186,7 +186,7 @@ export function Workspaces() {
                   }}
                 >
                   <AddUserIcon />
-                  {t('settings.appearance.members.inviteMembers')}
+                  Share & invite members
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onSelect={handleOpenImport}>

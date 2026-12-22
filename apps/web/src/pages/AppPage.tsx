@@ -115,6 +115,8 @@ function AppPage() {
   const service = useService();
   const requestInstance = service?.getAxiosInstance();
   const isMobile = getPlatform().isMobile;
+  const isReadOnlyGuest =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('readonly') === '1';
 
   const viewDom = useMemo(() => {
     if (!doc && layout === ViewLayout.AIChat && viewId) {
@@ -132,7 +134,7 @@ function AppPage() {
         requestInstance={requestInstance}
         workspaceId={workspaceId}
         doc={doc}
-        readOnly={Boolean(isMobile)}
+        readOnly={Boolean(isMobile) || isReadOnlyGuest}
         viewMeta={viewMeta}
         navigateToView={toView}
         loadViewMeta={loadViewMeta}

@@ -306,6 +306,15 @@ export class AFClientService implements AFService {
     return APIService.signInWithPassword(params);
   }
 
+  @withSignIn()
+  async signUpWithPassword(params: { email: string; password: string; redirectTo: string }) {
+    return APIService.signUpWithPassword(params);
+  }
+
+  async startGuestSession() {
+    await APIService.startGuestSession();
+  }
+
   async forgotPassword(params: { email: string }) {
     return APIService.forgotPassword(params);
   }
@@ -699,4 +708,70 @@ export class AFClientService implements AFService {
   async addRecentPages(workspaceId: string, viewIds: string[]) {
     return APIService.addRecentPages(workspaceId, viewIds);
   }
+
+  // Collaboration
+  getShareLinkInfo(token: string) {
+    return APIService.getShareLinkInfo(token);
+  }
+
+  acceptShareLink(token: string) {
+    return APIService.acceptShareLink(token);
+  }
+
+  getShareLinks(workspaceId: string, viewId?: string) {
+    return APIService.getShareLinks(workspaceId, viewId);
+  }
+
+  createShareLink(workspaceId: string, payload: { view_id?: string | null; access_level: ShareAccessLevel }) {
+    return APIService.createShareLink(workspaceId, payload);
+  }
+
+  revokeShareLink(workspaceId: string, token: string) {
+    return APIService.revokeShareLink(workspaceId, token);
+  }
+
+  getViewPrivacy(workspaceId: string, viewId: string) {
+    return APIService.getViewPrivacy(workspaceId, viewId);
+  }
+
+  setViewPrivacy(workspaceId: string, viewId: string, isPrivate: boolean) {
+    return APIService.setViewPrivacy(workspaceId, viewId, isPrivate);
+  }
+
+  getViewShareDetails(workspaceId: string, viewId: string) {
+    return APIService.getViewShareDetails(workspaceId, viewId);
+  }
+
+  shareViewWithUsers(workspaceId: string, viewId: string, emails: string[], accessLevel: ShareAccessLevel) {
+    return APIService.shareViewWithUsers(workspaceId, viewId, emails, accessLevel);
+  }
+
+  revokeViewShareAccess(workspaceId: string, viewId: string, emails: string[]) {
+    return APIService.revokeViewShareAccess(workspaceId, viewId, emails);
+  }
+
+  updateWorkspaceMemberRole(workspaceId: string, email: string, role: string) {
+    return APIService.updateWorkspaceMemberRole(workspaceId, email, role as WorkspaceMember['role']);
+  }
+
+  removeWorkspaceMembers(workspaceId: string, emails: string[]) {
+    return APIService.removeWorkspaceMembers(workspaceId, emails);
+  }
+
+  getPendingInvitations(workspaceId: string) {
+    return APIService.getPendingInvitations(workspaceId);
+  }
+
+  getWorkspaceInviteCode(workspaceId: string) {
+    return APIService.getWorkspaceInviteCode(workspaceId);
+  }
+
+  createWorkspaceInviteCode(workspaceId: string, validityPeriodHours?: number) {
+    return APIService.createWorkspaceInviteCode(workspaceId, validityPeriodHours);
+  }
+
+  deleteWorkspaceInviteCode(workspaceId: string) {
+    return APIService.deleteWorkspaceInviteCode(workspaceId);
+  }
+
 }
