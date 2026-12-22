@@ -1,5 +1,3 @@
-import LoginProvider from '@/components/login/LoginProvider';
-import { Separator } from '@/components/ui/separator';
 import { ReactComponent as Logo } from '@/assets/icons/logo.svg';
 import { useTranslation } from 'react-i18next';
 import { ReactComponent as ArrowRight } from '@/assets/icons/arrow_right.svg';
@@ -21,12 +19,6 @@ export function Login ({ redirectTo }: { redirectTo: string }) {
           <div className={'text-xl font-semibold'}>{t('welcomeTo')} RedFlowy</div>
         </div>
         <EmailLogin redirectTo={redirectTo} />
-        <div className={'flex w-full items-center justify-center gap-2 text-text-secondary'}>
-          <Separator className={'flex-1'} />
-          {t('web.or')}
-          <Separator className={'flex-1'} />
-        </div>
-        <LoginProvider redirectTo={redirectTo} />
         <div
           className={
             'w-[300px] overflow-hidden whitespace-pre-wrap break-words text-center text-[12px] tracking-[0.36px] text-text-secondary'
@@ -53,7 +45,6 @@ export function Login ({ redirectTo }: { redirectTo: string }) {
       </div>
 
       <div className={'flex flex-col w-full gap-5'}>
-        <Separator className={'w-[320px] max-w-full'} />
         <div
           onClick={() => {
             window.location.href = 'https://github.com/RedRiotTank/RedFlowy';

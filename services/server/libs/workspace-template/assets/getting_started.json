@@ -3,7 +3,7 @@
   "children": [
     {
       "type": "heading",
-      "data": { "level": 2, "delta": [{ "insert": "Welcome to AppFlowy" }] }
+      "data": { "level": 2, "delta": [{ "insert": "Welcome to RedFlowy" }] }
     },
     {
       "type": "heading",
@@ -119,7 +119,7 @@
       "data": {
         "delta": [
           {
-            "insert": "❤️Love AppFlowy and open source? Follow our latest product updates:"
+            "insert": "❤️Love RedFlowy and open source? Follow our latest product updates:"
           }
         ]
       }
@@ -144,7 +144,7 @@
         "delta": [
           {
             "insert": "Reddit",
-            "attributes": { "href": "https://www.reddit.com/r/AppFlowy/" }
+            "attributes": { "href": "https://www.reddit.com/r/RedFlowy/" }
           },
           { "insert": ": r/appflowy" }
         ]
@@ -158,7 +158,7 @@
           {
             "insert": "Github",
             "attributes": {
-              "href": "https://github.com/AppFlowy-IO/AppFlowy"
+              "href": "https://github.com/RedFlowy-IO/RedFlowy"
             }
           }
         ]
