@@ -1,0 +1,13 @@
+syntax = "proto3";
+enum UserNotification {
+    Unknown = 0;
+    UserAuthStateChanged = 1;
+    DidUpdateUserProfile = 2;
+    DidUpdateUserWorkspaces = 3;
+    DidUpdateCloudConfig = 4;
+    DidUpdateUserWorkspace = 5;
+    DidUpdateWorkspaceSetting = 6;
+    DidLoadUserAwareness = 7;
+    DidUpdateReminder = 8;
+    DidOpenWorkspace = 9;
+}

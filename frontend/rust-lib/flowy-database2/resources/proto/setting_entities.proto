@@ -1,0 +1,42 @@
+syntax = "proto3";
+import "calendar_entities.proto";
+import "util.proto";
+import "group.proto";
+import "board_entities.proto";
+import "sort_entities.proto";
+import "field_settings_entities.proto";message DatabaseViewSettingPB {
+    DatabaseLayoutPB layout_type = 1;
+    DatabaseLayoutSettingPB layout_setting = 2;
+    RepeatedFilterPB filters = 3;
+    RepeatedGroupSettingPB group_settings = 4;
+    RepeatedSortPB sorts = 5;
+    RepeatedFieldSettingsPB field_settings = 6;
+}
+message DatabaseSettingChangesetPB {
+    string view_id = 1;
+    oneof one_of_layout_type { DatabaseLayoutPB layout_type = 2; };
+    oneof one_of_insert_filter { InsertFilterPB insert_filter = 3; };
+    oneof one_of_update_filter_type { UpdateFilterTypePB update_filter_type = 4; };
+    oneof one_of_update_filter_data { UpdateFilterDataPB update_filter_data = 5; };
+    oneof one_of_delete_filter { DeleteFilterPB delete_filter = 6; };
+    oneof one_of_update_group { UpdateGroupPB update_group = 7; };
+    oneof one_of_update_sort { UpdateSortPayloadPB update_sort = 8; };
+    oneof one_of_reorder_sort { ReorderSortPayloadPB reorder_sort = 9; };
+    oneof one_of_delete_sort { DeleteSortPayloadPB delete_sort = 10; };
+}
+message DatabaseLayoutSettingPB {
+    DatabaseLayoutPB layout_type = 1;
+    oneof one_of_board { BoardLayoutSettingPB board = 2; };
+    oneof one_of_calendar { CalendarLayoutSettingPB calendar = 3; };
+}
+message LayoutSettingChangesetPB {
+    string view_id = 1;
+    DatabaseLayoutPB layout_type = 2;
+    oneof one_of_board { BoardLayoutSettingPB board = 3; };
+    oneof one_of_calendar { CalendarLayoutSettingPB calendar = 4; };
+}
+enum DatabaseLayoutPB {
+    Grid = 0;
+    Board = 1;
+    Calendar = 2;
+}

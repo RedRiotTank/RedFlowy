@@ -1,0 +1,15 @@
+syntax = "proto3";
+message TextFilterPB {
+    TextFilterConditionPB condition = 1;
+    string content = 2;
+}
+enum TextFilterConditionPB {
+    TextIs = 0;
+    TextIsNot = 1;
+    TextContains = 2;
+    TextDoesNotContain = 3;
+    TextStartsWith = 4;
+    TextEndsWith = 5;
+    TextIsEmpty = 6;
+    TextIsNotEmpty = 7;
+}

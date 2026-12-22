@@ -1,0 +1,17 @@
+syntax = "proto3";
+message ReminderPB {
+    string id = 1;
+    string object_id = 2;
+    int64 scheduled_at = 3;
+    bool is_ack = 4;
+    bool is_read = 5;
+    string title = 6;
+    string message = 7;
+    map<string, string> meta = 8;
+}
+message RepeatedReminderPB {
+    repeated ReminderPB items = 1;
+}
+message ReminderIdentifierPB {
+    string id = 1;
+}

@@ -1,0 +1,89 @@
+syntax = "proto3";
+import "position_entities.proto";
+message FieldPB {
+    string id = 1;
+    string name = 2;
+    string icon = 3;
+    FieldType field_type = 4;
+    bool is_primary = 5;
+    bytes type_option_data = 6;
+}
+message FieldIdPB {
+    string field_id = 1;
+}
+message DatabaseFieldChangesetPB {
+    string view_id = 1;
+    repeated IndexFieldPB inserted_fields = 2;
+    repeated FieldIdPB deleted_fields = 3;
+    repeated FieldPB updated_fields = 4;
+}
+message IndexFieldPB {
+    FieldPB field = 1;
+    int32 index = 2;
+}
+message CreateFieldPayloadPB {
+    string view_id = 1;
+    FieldType field_type = 2;
+    oneof one_of_field_name { string field_name = 3; };
+    oneof one_of_field_icon { string field_icon = 4; };
+    oneof one_of_type_option_data { bytes type_option_data = 5; };
+    OrderObjectPositionPB field_position = 6;
+}
+message UpdateFieldTypePayloadPB {
+    string view_id = 1;
+    string field_id = 2;
+    FieldType field_type = 3;
+    oneof one_of_field_name { string field_name = 4; };
+}
+message RepeatedFieldPB {
+    repeated FieldPB items = 1;
+}
+message RepeatedFieldIdPB {
+    repeated FieldIdPB items = 1;
+}
+message TypeOptionChangesetPB {
+    string view_id = 1;
+    string field_id = 2;
+    bytes type_option_data = 3;
+}
+message GetFieldPayloadPB {
+    string view_id = 1;
+    oneof one_of_field_ids { RepeatedFieldIdPB field_ids = 2; };
+}
+message FieldChangesetPB {
+    string field_id = 1;
+    string view_id = 2;
+    oneof one_of_name { string name = 3; };
+    oneof one_of_icon { string icon = 4; };
+    oneof one_of_desc { string desc = 5; };
+    oneof one_of_frozen { bool frozen = 6; };
+}
+message DuplicateFieldPayloadPB {
+    string field_id = 1;
+    string view_id = 2;
+}
+message ClearFieldPayloadPB {
+    string field_id = 1;
+    string view_id = 2;
+}
+message DeleteFieldPayloadPB {
+    string field_id = 1;
+    string view_id = 2;
+}
+enum FieldType {
+    RichText = 0;
+    Number = 1;
+    DateTime = 2;
+    SingleSelect = 3;
+    MultiSelect = 4;
+    Checkbox = 5;
+    URL = 6;
+    Checklist = 7;
+    LastEditedTime = 8;
+    CreatedTime = 9;
+    Relation = 10;
+    Summary = 11;
+    Translate = 12;
+    Time = 13;
+    Media = 14;
+}

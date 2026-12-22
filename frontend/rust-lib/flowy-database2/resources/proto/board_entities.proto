@@ -1,0 +1,5 @@
+syntax = "proto3";
+message BoardLayoutSettingPB {
+    bool hide_ungrouped_column = 1;
+    bool collapse_hidden_groups = 2;
+}

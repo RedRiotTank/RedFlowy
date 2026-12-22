@@ -1,0 +1,44 @@
+syntax = "proto3";
+import "workspace.proto";
+message UserTokenPB {
+    string token = 1;
+}
+message UserSettingPB {
+    string user_folder = 1;
+}
+message UserProfilePB {
+    int64 id = 1;
+    string email = 2;
+    string name = 3;
+    string token = 4;
+    string icon_url = 5;
+    AuthTypePB user_auth_type = 6;
+    WorkspaceTypePB workspace_type = 7;
+}
+message UpdateUserProfilePayloadPB {
+    int64 id = 1;
+    oneof one_of_name { string name = 2; };
+    oneof one_of_email { string email = 3; };
+    oneof one_of_password { string password = 4; };
+    oneof one_of_icon_url { string icon_url = 5; };
+}
+message RepeatedUserWorkspacePB {
+    repeated UserWorkspacePB items = 1;
+}
+message UserWorkspacePB {
+    string workspace_id = 1;
+    string name = 2;
+    int64 created_at_timestamp = 3;
+    string icon = 4;
+    int64 member_count = 5;
+    oneof one_of_role { AFRolePB role = 6; };
+    WorkspaceTypePB workspace_type = 7;
+}
+message ResetWorkspacePB {
+    int64 uid = 1;
+    string workspace_id = 2;
+}
+enum EncryptionTypePB {
+    NoEncryption = 0;
+    Symmetric = 1;
+}

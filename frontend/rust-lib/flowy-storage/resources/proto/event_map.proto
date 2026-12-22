@@ -1,0 +1,5 @@
+syntax = "proto3";
+enum FileStorageEvent {
+    RegisterStream = 0;
+    QueryFile = 1;
+}

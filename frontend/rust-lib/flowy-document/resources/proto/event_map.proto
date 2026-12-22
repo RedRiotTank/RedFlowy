@@ -1,0 +1,24 @@
+syntax = "proto3";
+enum DocumentEvent {
+    CreateDocument = 0;
+    OpenDocument = 1;
+    CloseDocument = 2;
+    ApplyAction = 3;
+    GetDocumentData = 4;
+    ConvertDataToDocument = 5;
+    Redo = 6;
+    Undo = 7;
+    CanUndoRedo = 8;
+    GetDocumentSnapshotMeta = 9;
+    CreateText = 10;
+    ApplyTextDeltaEvent = 11;
+    ConvertDocument = 12;
+    ConvertDataToJSON = 13;
+    GetDocumentSnapshot = 14;
+    UploadFile = 15;
+    DownloadFile = 16;
+    DeleteFile = 17;
+    SetAwarenessState = 18;
+    GetDocEncodedCollab = 19;
+    GetDocumentText = 20;
+}

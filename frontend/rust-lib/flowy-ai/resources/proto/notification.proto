@@ -1,0 +1,13 @@
+syntax = "proto3";
+enum ChatNotification {
+    Unknown = 0;
+    DidLoadLatestChatMessage = 1;
+    DidLoadPrevChatMessage = 2;
+    DidReceiveChatMessage = 3;
+    StreamChatMessageError = 4;
+    FinishStreaming = 5;
+    UpdateLocalAIState = 6;
+    DidUpdateChatSettings = 7;
+    LocalAIResourceUpdated = 8;
+    DidUpdateSelectedModel = 9;
+}

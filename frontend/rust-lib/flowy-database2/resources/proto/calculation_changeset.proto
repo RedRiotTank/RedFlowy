@@ -1,0 +1,19 @@
+syntax = "proto3";
+import "calculation_entities.proto";
+message UpdateCalculationChangesetPB {
+    string view_id = 1;
+    oneof one_of_calculation_id { string calculation_id = 2; };
+    string field_id = 3;
+    CalculationType calculation_type = 4;
+}
+message RemoveCalculationChangesetPB {
+    string view_id = 1;
+    string field_id = 2;
+    string calculation_id = 3;
+}
+message CalculationChangesetNotificationPB {
+    string view_id = 1;
+    repeated CalculationPB insert_calculations = 2;
+    repeated CalculationPB update_calculations = 3;
+    repeated CalculationPB delete_calculations = 4;
+}

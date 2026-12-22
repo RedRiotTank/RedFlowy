@@ -1,0 +1,16 @@
+syntax = "proto3";
+message TrashPB {
+    string id = 1;
+    string name = 2;
+    int64 modified_time = 3;
+    int64 create_time = 4;
+}
+message RepeatedTrashPB {
+    repeated TrashPB items = 1;
+}
+message TrashIdPB {
+    string id = 1;
+}
+message RepeatedTrashIdPB {
+    repeated TrashIdPB items = 1;
+}

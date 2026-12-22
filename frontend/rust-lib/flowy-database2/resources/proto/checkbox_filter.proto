@@ -1,0 +1,8 @@
+syntax = "proto3";
+message CheckboxFilterPB {
+    CheckboxFilterConditionPB condition = 1;
+}
+enum CheckboxFilterConditionPB {
+    IsChecked = 0;
+    IsUnChecked = 1;
+}

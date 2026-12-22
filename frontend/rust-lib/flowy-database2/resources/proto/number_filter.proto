@@ -1,0 +1,15 @@
+syntax = "proto3";
+message NumberFilterPB {
+    NumberFilterConditionPB condition = 1;
+    string content = 2;
+}
+enum NumberFilterConditionPB {
+    Equal = 0;
+    NotEqual = 1;
+    GreaterThan = 2;
+    LessThan = 3;
+    GreaterThanOrEqualTo = 4;
+    LessThanOrEqualTo = 5;
+    NumberIsEmpty = 6;
+    NumberIsNotEmpty = 7;
+}

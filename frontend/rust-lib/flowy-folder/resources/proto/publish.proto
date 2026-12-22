@@ -1,0 +1,37 @@
+syntax = "proto3";
+import "icon.proto";
+import "view.proto";message PublishViewParamsPB {
+    string view_id = 1;
+    oneof one_of_publish_name { string publish_name = 2; };
+    oneof one_of_selected_view_ids { RepeatedViewIdPB selected_view_ids = 3; };
+}
+message UnpublishViewsPayloadPB {
+    repeated string view_ids = 1;
+}
+message PublishInfoViewPB {
+    FolderViewMinimalPB view = 1;
+    PublishInfoResponsePB info = 2;
+}
+message FolderViewMinimalPB {
+    string view_id = 1;
+    string name = 2;
+    oneof one_of_icon { ViewIconPB icon = 3; };
+    ViewLayoutPB layout = 4;
+}
+message PublishInfoResponsePB {
+    string view_id = 1;
+    string publish_name = 2;
+    oneof one_of_namespace { string namespace = 3; };
+    string publisher_email = 4;
+    int64 publish_timestamp_sec = 5;
+    oneof one_of_unpublished_at_timestamp_sec { int64 unpublished_at_timestamp_sec = 6; };
+}
+message RepeatedPublishInfoViewPB {
+    repeated PublishInfoViewPB items = 1;
+}
+message SetPublishNamespacePayloadPB {
+    string new_namespace = 1;
+}
+message PublishNamespacePB {
+    string namespace = 1;
+}

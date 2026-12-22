@@ -1,0 +1,86 @@
+syntax = "proto3";
+import "workspace.proto";
+message SignInPayloadPB {
+    string email = 1;
+    string password = 2;
+    string name = 3;
+    AuthTypePB auth_type = 4;
+    string device_id = 5;
+}
+message SignUpPayloadPB {
+    string email = 1;
+    string name = 2;
+    string password = 3;
+    AuthTypePB auth_type = 4;
+    string device_id = 5;
+}
+message MagicLinkSignInPB {
+    string email = 1;
+    string redirect_to = 2;
+}
+message PasscodeSignInPB {
+    string email = 1;
+    string passcode = 2;
+}
+message GotrueTokenResponsePB {
+    string access_token = 1;
+    string token_type = 2;
+    int64 expires_in = 3;
+    int64 expires_at = 4;
+    string refresh_token = 5;
+    oneof one_of_provider_access_token { string provider_access_token = 6; };
+    oneof one_of_provider_refresh_token { string provider_refresh_token = 7; };
+}
+message OauthSignInPB {
+    map<string, string> map = 1;
+    AuthTypePB auth_type = 2;
+}
+message SignInUrlPayloadPB {
+    string email = 1;
+    AuthTypePB authenticator = 2;
+}
+message SignInUrlPB {
+    string sign_in_url = 1;
+}
+message OauthProviderPB {
+    ProviderTypePB provider = 1;
+}
+message OauthProviderDataPB {
+    string oauth_url = 1;
+}
+message UserStatePB {
+    AuthTypePB auth_type = 1;
+}
+message AuthStateChangedPB {
+    AuthStatePB state = 1;
+    string message = 2;
+}
+enum ProviderTypePB {
+    Apple = 0;
+    Azure = 1;
+    Bitbucket = 2;
+    Discord = 3;
+    Facebook = 4;
+    Figma = 5;
+    Github = 6;
+    Gitlab = 7;
+    Google = 8;
+    Keycloak = 9;
+    Kakao = 10;
+    Linkedin = 11;
+    Notion = 12;
+    Spotify = 13;
+    Slack = 14;
+    Workos = 15;
+    Twitch = 16;
+    Twitter = 17;
+    Email = 18;
+    Phone = 19;
+    Zoom = 20;
+}
+enum AuthStatePB {
+    AuthStateUnknown = 0;
+    AuthStateSignIn = 1;
+    AuthStateSignOut = 2;
+    InvalidAuth = 3;
+}

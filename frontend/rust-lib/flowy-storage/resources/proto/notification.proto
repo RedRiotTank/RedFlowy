@@ -1,0 +1,5 @@
+syntax = "proto3";
+enum StorageNotification {
+    FileStorageLimitExceeded = 0;
+    SingleFileLimitExceeded = 1;
+}

@@ -1,0 +1,7 @@
+syntax = "proto3";
+message TimeTypeOptionPB {
+    string dummy = 1;
+}
+message TimeCellDataPB {
+    int64 time = 2;
+}

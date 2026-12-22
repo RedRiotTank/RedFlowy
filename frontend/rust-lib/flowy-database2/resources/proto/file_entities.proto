@@ -1,0 +1,6 @@
+syntax = "proto3";
+enum FileUploadTypePB {
+    LocalFile = 0;
+    NetworkFile = 1;
+    CloudFile = 2;
+}

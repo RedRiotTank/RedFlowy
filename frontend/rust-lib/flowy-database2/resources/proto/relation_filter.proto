@@ -1,0 +1,4 @@
+syntax = "proto3";
+message RelationFilterPB {
+    int64 condition = 1;
+}

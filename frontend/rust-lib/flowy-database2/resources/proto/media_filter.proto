@@ -1,0 +1,9 @@
+syntax = "proto3";
+message MediaFilterPB {
+    MediaFilterConditionPB condition = 1;
+    string content = 2;
+}
+enum MediaFilterConditionPB {
+    MediaIsEmpty = 0;
+    MediaIsNotEmpty = 1;
+}

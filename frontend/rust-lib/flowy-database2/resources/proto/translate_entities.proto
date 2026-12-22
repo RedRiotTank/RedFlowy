@@ -1,0 +1,16 @@
+syntax = "proto3";
+message TranslateTypeOptionPB {
+    bool auto_fill = 1;
+    TranslateLanguagePB language = 2;
+}
+enum TranslateLanguagePB {
+    TraditionalChinese = 0;
+    English = 1;
+    French = 2;
+    German = 3;
+    Hindi = 4;
+    Spanish = 5;
+    Portuguese = 6;
+    StandardArabic = 7;
+    SimplifiedChinese = 8;
+}

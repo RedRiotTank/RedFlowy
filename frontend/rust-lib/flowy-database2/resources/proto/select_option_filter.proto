@@ -1,0 +1,13 @@
+syntax = "proto3";
+message SelectOptionFilterPB {
+    SelectOptionFilterConditionPB condition = 1;
+    repeated string option_ids = 2;
+}
+enum SelectOptionFilterConditionPB {
+    OptionIs = 0;
+    OptionIsNot = 1;
+    OptionContains = 2;
+    OptionDoesNotContain = 3;
+    OptionIsEmpty = 4;
+    OptionIsNotEmpty = 5;
+}

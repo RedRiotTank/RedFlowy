@@ -1,0 +1,23 @@
+syntax = "proto3";
+import "view.proto";
+message ImportItemPayloadPB {
+    string name = 1;
+    oneof one_of_data { bytes data = 2; };
+    oneof one_of_file_path { string file_path = 3; };
+    ViewLayoutPB view_layout = 4;
+    ImportTypePB import_type = 5;
+}
+message ImportPayloadPB {
+    string parent_view_id = 1;
+    repeated ImportItemPayloadPB items = 2;
+}
+message ImportZipPB {
+    string file_path = 1;
+}
+enum ImportTypePB {
+    HistoryDocument = 0;
+    HistoryDatabase = 1;
+    Markdown = 2;
+    AFDatabase = 3;
+    CSV = 4;
+}

@@ -1,0 +1,27 @@
+syntax = "proto3";
+enum DatabaseNotification {
+    Unknown = 0;
+    DidFetchRow = 19;
+    DidUpdateRow = 20;
+    DidUpdateViewRowsVisibility = 21;
+    DidUpdateFields = 22;
+    DidUpdateCell = 40;
+    DidUpdateField = 50;
+    DidUpdateNumOfGroups = 60;
+    DidUpdateGroupRow = 61;
+    DidGroupByField = 62;
+    DidUpdateFilter = 63;
+    DidUpdateSort = 64;
+    DidReorderRows = 65;
+    DidReorderSingleRow = 66;
+    DidUpdateRowMeta = 67;
+    DidUpdateSettings = 70;
+    DidUpdateLayoutSettings = 80;
+    DidUpdateDatabaseLayout = 81;
+    DidDeleteDatabaseView = 82;
+    DidMoveDatabaseViewToTrash = 83;
+    DidUpdateDatabaseSyncUpdate = 84;
+    DidUpdateDatabaseSnapshotState = 85;
+    DidUpdateFieldSettings = 86;
+    DidUpdateCalculation = 87;
+}

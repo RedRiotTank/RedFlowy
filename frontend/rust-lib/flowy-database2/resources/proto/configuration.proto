@@ -1,0 +1,31 @@
+syntax = "proto3";
+message URLGroupConfigurationPB {
+    bool hide_empty = 1;
+}
+message TextGroupConfigurationPB {
+    bool hide_empty = 1;
+}
+message SelectOptionGroupConfigurationPB {
+    bool hide_empty = 1;
+}
+message GroupRecordPB {
+    string group_id = 1;
+    bool visible = 2;
+}
+message NumberGroupConfigurationPB {
+    bool hide_empty = 1;
+}
+message DateGroupConfigurationPB {
+    DateConditionPB condition = 1;
+    bool hide_empty = 2;
+}
+message CheckboxGroupConfigurationPB {
+    bool hide_empty = 1;
+}
+enum DateConditionPB {
+    Relative = 0;
+    Day = 1;
+    Week = 2;
+    Month = 3;
+    Year = 4;
+}

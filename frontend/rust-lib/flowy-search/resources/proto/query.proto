@@ -1,0 +1,7 @@
+syntax = "proto3";
+message SearchQueryPB {
+    string search = 1;
+    oneof one_of_limit { int64 limit = 2; };
+    string search_id = 3;
+    int64 stream_port = 4;
+}

@@ -1,0 +1,14 @@
+syntax = "proto3";
+message ViewIconPB {
+    ViewIconTypePB ty = 1;
+    string value = 2;
+}
+message UpdateViewIconPayloadPB {
+    string view_id = 1;
+    oneof one_of_icon { ViewIconPB icon = 2; };
+}
+enum ViewIconTypePB {
+    Emoji = 0;
+    Url = 1;
+    Icon = 2;
+}

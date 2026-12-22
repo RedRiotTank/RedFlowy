@@ -1,0 +1,7 @@
+syntax = "proto3";
+message DateQueryPB {
+    string query = 1;
+}
+message DateResultPB {
+    string date = 1;
+}

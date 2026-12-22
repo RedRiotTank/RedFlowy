@@ -1,0 +1,250 @@
+syntax = "proto3";
+message ChatId {
+    string value = 1;
+}
+message ChatInfoPB {
+    string chat_id = 1;
+    repeated FilePB files = 2;
+}
+message FilePB {
+    string id = 1;
+    string name = 2;
+}
+message SendChatPayloadPB {
+    string chat_id = 1;
+    string message = 2;
+    ChatMessageTypePB message_type = 3;
+}
+message StreamChatPayloadPB {
+    string chat_id = 1;
+    string message = 2;
+    ChatMessageTypePB message_type = 3;
+    int64 answer_stream_port = 4;
+    int64 question_stream_port = 5;
+    oneof one_of_format { PredefinedFormatPB format = 6; };
+    oneof one_of_prompt_id { string prompt_id = 7; };
+}
+message RegenerateResponsePB {
+    string chat_id = 1;
+    int64 answer_message_id = 2;
+    int64 answer_stream_port = 3;
+    oneof one_of_format { PredefinedFormatPB format = 4; };
+    oneof one_of_model { AIModelPB model = 5; };
+}
+message ChatMessageMetaPB {
+    string id = 1;
+    string name = 2;
+    string data = 3;
+    ContextLoaderTypePB loader_type = 4;
+    string source = 5;
+}
+message StopStreamPB {
+    string chat_id = 1;
+}
+message LoadPrevChatMessagePB {
+    string chat_id = 1;
+    int64 limit = 2;
+    oneof one_of_before_message_id { int64 before_message_id = 4; };
+}
+message LoadNextChatMessagePB {
+    string chat_id = 1;
+    int64 limit = 2;
+    oneof one_of_after_message_id { int64 after_message_id = 4; };
+}
+message ChatMessageListPB {
+    bool has_more = 1;
+    repeated ChatMessagePB messages = 2;
+    int64 total = 3;
+}
+message ServerModelSelectionPB {
+    repeated AvailableModelPB models = 1;
+}
+message AvailableModelPB {
+    string name = 1;
+    bool is_default = 2;
+    string desc = 3;
+}
+message ModelSourcePB {
+    string source = 1;
+}
+message UpdateSelectedModelPB {
+    string source = 1;
+    AIModelPB selected_model = 2;
+}
+message ModelSelectionPB {
+    repeated AIModelPB models = 1;
+    AIModelPB selected_model = 2;
+}
+message RepeatedAIModelPB {
+    repeated AIModelPB items = 1;
+}
+message AIModelPB {
+    string name = 1;
+    bool is_local = 2;
+    string desc = 3;
+}
+message ChatMessagePB {
+    int64 message_id = 1;
+    string content = 2;
+    int64 created_at = 3;
+    int64 author_type = 4;
+    string author_id = 5;
+    oneof one_of_reply_message_id { int64 reply_message_id = 6; };
+    oneof one_of_metadata { string metadata = 7; };
+}
+message ChatMessageErrorPB {
+    string chat_id = 1;
+    string error_message = 2;
+}
+message RepeatedChatMessagePB {
+    repeated ChatMessagePB items = 1;
+}
+message ChatMessageIdPB {
+    string chat_id = 1;
+    int64 message_id = 2;
+}
+message RelatedQuestionPB {
+    string content = 1;
+}
+message RepeatedRelatedQuestionPB {
+    int64 message_id = 1;
+    repeated RelatedQuestionPB items = 2;
+}
+message LLMModelPB {
+    int64 llm_id = 1;
+    string embedding_model = 2;
+    string chat_model = 3;
+    string requirement = 4;
+    int64 file_size = 5;
+}
+message CompleteTextPB {
+    string text = 1;
+    CompletionTypePB completion_type = 2;
+    oneof one_of_format { PredefinedFormatPB format = 3; };
+    int64 stream_port = 4;
+    string object_id = 5;
+    repeated string rag_ids = 6;
+    repeated CompletionRecordPB history = 7;
+    oneof one_of_custom_prompt { string custom_prompt = 8; };
+    oneof one_of_prompt_id { string prompt_id = 9; };
+}
+message CompleteTextTaskPB {
+    string task_id = 1;
+}
+message CompletionRecordPB {
+    ChatMessageTypePB role = 1;
+    string content = 2;
+}
+message ChatStatePB {
+    ModelTypePB model_type = 1;
+    bool available = 2;
+}
+message ChatFilePB {
+    string file_path = 1;
+    string chat_id = 2;
+}
+message LocalModelStatePB {
+    string model_name = 1;
+    string model_size = 2;
+    bool need_download = 3;
+    string requirements = 4;
+    bool is_downloading = 5;
+}
+message PendingResourcePB {
+    string name = 1;
+    string file_size = 2;
+    string requirements = 3;
+    PendingResourceTypePB res_type = 4;
+}
+message LocalAIPB {
+    bool enabled = 1;
+    oneof one_of_lack_of_resource { LackOfAIResourcePB lack_of_resource = 2; };
+    bool is_ready = 3;
+}
+message CreateChatContextPB {
+    string content_type = 1;
+    string text = 2;
+    map<string, string> metadata = 3;
+    string chat_id = 4;
+}
+message ChatSettingsPB {
+    repeated string rag_ids = 1;
+}
+message UpdateChatSettingsPB {
+    ChatId chat_id = 1;
+    repeated string rag_ids = 2;
+}
+message PredefinedFormatPB {
+    ResponseImageFormatPB image_format = 1;
+    oneof one_of_text_format { ResponseTextFormatPB text_format = 2; };
+}
+message LocalAISettingPB {
+    string server_url = 1;
+    string global_chat_model = 2;
+    string embedding_model_name = 3;
+}
+message LackOfAIResourcePB {
+    LackOfAIResourceTypePB resource_type = 1;
+    repeated string missing_model_names = 2;
+}
+message CustomPromptDatabaseViewIdPB {
+    string id = 1;
+}
+message CustomPromptDatabaseConfigurationPB {
+    string view_id = 1;
+    string title_field_id = 2;
+    string content_field_id = 3;
+    oneof one_of_example_field_id { string example_field_id = 4; };
+    oneof one_of_category_field_id { string category_field_id = 5; };
+}
+enum ContextLoaderTypePB {
+    UnknownLoaderType = 0;
+    Txt = 1;
+    Markdown = 2;
+    PDF = 3;
+}
+enum ChatMessageTypePB {
+    System = 0;
+    User = 1;
+}
+enum CompletionTypePB {
+    UserQuestion = 0;
+    ExplainSelected = 1;
+    ContinueWriting = 2;
+    SpellingAndGrammar = 3;
+    ImproveWriting = 4;
+    MakeShorter = 5;
+    MakeLonger = 6;
+    CustomPrompt = 7;
+}
+enum ModelTypePB {
+    LocalAI = 0;
+    RemoteAI = 1;
+}
+enum PendingResourceTypePB {
+    LocalAIAppRes = 0;
+    ModelRes = 1;
+}
+enum RunningStatePB {
+    ReadyToRun = 0;
+    Connecting = 1;
+    Connected = 2;
+    Running = 3;
+    Stopped = 4;
+}
+enum ResponseImageFormatPB {
+    TextOnly = 0;
+    ImageOnly = 1;
+    TextAndImage = 2;
+}
+enum ResponseTextFormatPB {
+    Paragraph = 0;
+    BulletedList = 1;
+    NumberedList = 2;
+    Table = 3;
+}
+enum LackOfAIResourceTypePB {
+    PluginExecutableNotReady = 0;
+    OllamaServerNotReady = 1;
+    MissingModel = 2;
+}

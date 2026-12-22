@@ -1,0 +1,8 @@
+syntax = "proto3";
+message ChecklistFilterPB {
+    ChecklistFilterConditionPB condition = 1;
+}
+enum ChecklistFilterConditionPB {
+    IsComplete = 0;
+    IsIncomplete = 1;
+}

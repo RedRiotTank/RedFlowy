@@ -1,0 +1,8 @@
+syntax = "proto3";
+enum DocumentNotification {
+    Unknown = 0;
+    DidReceiveUpdate = 1;
+    DidUpdateDocumentSnapshotState = 2;
+    DidUpdateDocumentSyncState = 3;
+    DidUpdateDocumentAwarenessState = 4;
+}

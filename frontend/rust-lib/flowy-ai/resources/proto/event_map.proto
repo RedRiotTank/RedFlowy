@@ -1,0 +1,28 @@
+syntax = "proto3";
+enum AIEvent {
+    LoadPrevMessage = 0;
+    LoadNextMessage = 1;
+    StreamMessage = 2;
+    StopStream = 3;
+    GetRelatedQuestion = 4;
+    GetAnswerForQuestion = 5;
+    CompleteText = 9;
+    StopCompleteText = 10;
+    ChatWithFile = 11;
+    RestartLocalAI = 17;
+    ToggleLocalAI = 18;
+    GetLocalAIState = 19;
+    CreateChatContext = 23;
+    GetChatInfo = 24;
+    GetChatSettings = 25;
+    UpdateChatSettings = 26;
+    RegenerateResponse = 27;
+    GetLocalAISetting = 29;
+    UpdateLocalAISetting = 30;
+    GetSettingModelSelection = 31;
+    UpdateSelectedModel = 32;
+    GetLocalModelSelection = 33;
+    GetSourceModelSelection = 34;
+    GetCustomPromptDatabaseConfiguration = 35;
+    SetCustomPromptDatabaseConfiguration = 36;
+}

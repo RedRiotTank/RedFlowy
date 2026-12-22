@@ -1,0 +1,12 @@
+syntax = "proto3";
+enum UserDateFormatPB {
+    Locally = 0;
+    US = 1;
+    ISO = 2;
+    Friendly = 3;
+    DayMonthYear = 4;
+}
+enum UserTimeFormatPB {
+    TwelveHour = 0;
+    TwentyFourHour = 1;
+}

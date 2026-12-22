@@ -1,0 +1,10 @@
+syntax = "proto3";
+import "result.proto";
+message SearchStatePB {
+    oneof one_of_response { SearchResponsePB response = 1; };
+    string search_id = 2;
+}
+enum SearchNotification {
+    Unknown = 0;
+    DidUpdateResults = 1;
+}

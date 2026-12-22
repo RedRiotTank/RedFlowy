@@ -1,0 +1,27 @@
+syntax = "proto3";
+import "field_entities.proto";
+message FieldSettingsPB {
+    string field_id = 1;
+    FieldVisibility visibility = 2;
+    int32 width = 3;
+    bool wrap_cell_content = 4;
+}
+message FieldIdsPB {
+    string view_id = 1;
+    RepeatedFieldIdPB field_ids = 2;
+}
+message RepeatedFieldSettingsPB {
+    repeated FieldSettingsPB items = 1;
+}
+message FieldSettingsChangesetPB {
+    string view_id = 1;
+    string field_id = 2;
+    oneof one_of_visibility { FieldVisibility visibility = 3; };
+    oneof one_of_width { int32 width = 4; };
+    oneof one_of_wrap_cell_content { bool wrap_cell_content = 5; };
+}
+enum FieldVisibility {
+    AlwaysShown = 0;
+    HideWhenEmpty = 1;
+    AlwaysHidden = 2;
+}

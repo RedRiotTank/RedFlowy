@@ -1,0 +1,19 @@
+syntax = "proto3";
+import "cell_entities.proto";
+import "select_option_entities.proto";message ChecklistCellDataPB {
+    repeated SelectOptionPB options = 1;
+    repeated SelectOptionPB selected_options = 2;
+    double percentage = 3;
+}
+message ChecklistCellDataChangesetPB {
+    CellIdPB cell_id = 1;
+    repeated ChecklistCellInsertPB insert_task = 2;
+    repeated string delete_tasks = 3;
+    repeated SelectOptionPB update_tasks = 4;
+    repeated string completed_tasks = 5;
+    string reorder = 6;
+}
+message ChecklistCellInsertPB {
+    string name = 1;
+    oneof one_of_index { int32 index = 2; };
+}

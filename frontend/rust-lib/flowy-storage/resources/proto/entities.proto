@@ -1,0 +1,11 @@
+syntax = "proto3";
+message RegisterStreamPB {
+    int64 port = 1;
+}
+message QueryFilePB {
+    string url = 1;
+}
+message FileStatePB {
+    string file_id = 1;
+    bool is_finish = 2;
+}

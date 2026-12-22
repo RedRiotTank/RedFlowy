@@ -1,0 +1,50 @@
+syntax = "proto3";
+import "view.proto";
+message WorkspacePB {
+    string id = 1;
+    string name = 2;
+    repeated ViewPB views = 3;
+    int64 create_time = 4;
+}
+message RepeatedWorkspacePB {
+    repeated WorkspacePB items = 1;
+}
+message CreateWorkspacePayloadPB {
+    string name = 1;
+    string desc = 2;
+}
+message WorkspaceIdPB {
+    string value = 1;
+}
+message GetWorkspaceViewPB {
+    string value = 1;
+}
+message WorkspaceLatestPB {
+    string workspace_id = 1;
+    oneof one_of_latest_view { ViewPB latest_view = 2; };
+}
+message UpdateWorkspacePayloadPB {
+    string id = 1;
+    oneof one_of_name { string name = 2; };
+    oneof one_of_desc { string desc = 3; };
+}
+message RepeatedFolderSnapshotPB {
+    repeated FolderSnapshotPB items = 1;
+}
+message FolderSnapshotPB {
+    int64 snapshot_id = 1;
+    string snapshot_desc = 2;
+    int64 created_at = 3;
+    bytes data = 4;
+}
+message FolderSnapshotStatePB {
+    int64 new_snapshot_id = 1;
+}
+message FolderSyncStatePB {
+    bool is_syncing = 1;
+    bool is_finish = 2;
+}
+message UserFolderPB {
+    int64 uid = 1;
+    string workspace_id = 2;
+}

@@ -1,0 +1,4 @@
+syntax = "proto3";
+message RealtimePayloadPB {
+    string json_str = 1;
+}

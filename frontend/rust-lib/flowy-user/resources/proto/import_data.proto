@@ -1,0 +1,6 @@
+syntax = "proto3";
+message ImportAppFlowyDataPB {
+    string path = 1;
+    oneof one_of_import_container_name { string import_container_name = 2; };
+    oneof one_of_parent_view_id { string parent_view_id = 3; };
+}

@@ -1,0 +1,7 @@
+syntax = "proto3";
+message CheckboxCellDataPB {
+    bool is_checked = 1;
+}
+message CheckboxTypeOptionPB {
+    bool dummy_field = 1;
+}

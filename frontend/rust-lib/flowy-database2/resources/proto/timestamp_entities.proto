@@ -1,0 +1,12 @@
+syntax = "proto3";
+import "date_entities.proto";
+import "field_entities.proto";message TimestampCellDataPB {
+    string date_time = 1;
+    oneof one_of_timestamp { int64 timestamp = 2; };
+}
+message TimestampTypeOptionPB {
+    DateFormatPB date_format = 1;
+    TimeFormatPB time_format = 2;
+    bool include_time = 3;
+    FieldType field_type = 4;
+}

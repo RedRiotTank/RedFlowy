@@ -1,0 +1,49 @@
+syntax = "proto3";
+import "cell_entities.proto";
+message SelectOptionPB {
+    string id = 1;
+    string name = 2;
+    SelectOptionColorPB color = 3;
+}
+message RepeatedSelectOptionPayload {
+    string view_id = 1;
+    string field_id = 2;
+    string row_id = 3;
+    repeated SelectOptionPB items = 4;
+}
+message SelectOptionCellDataPB {
+    repeated SelectOptionPB select_options = 1;
+}
+message SelectOptionChangesetPB {
+    CellIdPB cell_identifier = 1;
+    repeated SelectOptionPB insert_options = 2;
+    repeated SelectOptionPB update_options = 3;
+    repeated SelectOptionPB delete_options = 4;
+}
+message SelectOptionCellChangesetPB {
+    CellIdPB cell_identifier = 1;
+    repeated string insert_option_ids = 2;
+    repeated string delete_option_ids = 3;
+}
+message SingleSelectTypeOptionPB {
+    repeated SelectOptionPB options = 1;
+    bool disable_color = 2;
+}
+message MultiSelectTypeOptionPB {
+    repeated SelectOptionPB options = 1;
+    bool disable_color = 2;
+}
+message ChecklistTypeOptionPB {
+    string config = 1;
+}
+enum SelectOptionColorPB {
+    Purple = 0;
+    Pink = 1;
+    LightPink = 2;
+    Orange = 3;
+    Yellow = 4;
+    Lime = 5;
+    Green = 6;
+    Aqua = 7;
+    Blue = 8;
+}

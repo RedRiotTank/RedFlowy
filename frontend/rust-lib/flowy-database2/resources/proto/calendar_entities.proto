@@ -1,0 +1,37 @@
+syntax = "proto3";
+import "cell_entities.proto";
+import "row_entities.proto";message CalendarLayoutSettingPB {
+    string field_id = 1;
+    CalendarLayoutPB layout_ty = 2;
+    int32 first_day_of_week = 3;
+    bool show_weekends = 4;
+    bool show_week_numbers = 5;
+}
+message CalendarEventRequestPB {
+    string view_id = 1;
+}
+message CalendarEventPB {
+    RowMetaPB row_meta = 1;
+    string date_field_id = 2;
+    string title = 3;
+    oneof one_of_timestamp { int64 timestamp = 4; };
+}
+message RepeatedCalendarEventPB {
+    repeated CalendarEventPB items = 1;
+}
+message MoveCalendarEventPB {
+    CellIdPB cell_path = 1;
+    int64 timestamp = 2;
+}
+message NoDateCalendarEventPB {
+    string row_id = 1;
+    string title = 2;
+}
+message RepeatedNoDateCalendarEventPB {
+    repeated NoDateCalendarEventPB items = 1;
+}
+enum CalendarLayoutPB {
+    MonthLayout = 0;
+    WeekLayout = 1;
+    DayLayout = 2;
+}

@@ -1,0 +1,11 @@
+syntax = "proto3";
+message OrderObjectPositionPB {
+    OrderObjectPositionTypePB position = 1;
+    oneof one_of_object_id { string object_id = 2; };
+}
+enum OrderObjectPositionTypePB {
+    End = 0;
+    Start = 1;
+    Before = 2;
+    After = 3;
+}

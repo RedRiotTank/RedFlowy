@@ -104,6 +104,16 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - The inherited upstream workflows are disabled in GitHub repository
      settings (their files are left unchanged for provenance).
 
+6. **Build reproducibility fix (2026-12-22).** Force-added upstream-tracked
+   files that upstream's own `.gitignore` patterns would otherwise hide on a
+   fresh import (`frontend/rust-lib/.cargo/config.toml`,
+   `frontend/rust-lib/flowy-sqlite/.env`, the tracked `mr-IN.json` translation
+   asset) and the generated Rust protobuf/event sources under
+   `frontend/rust-lib/*/src/protobuf`, `frontend/rust-lib/*/resources/proto`,
+   `third_party/appflowy-collab/collab-entity/src/proto/collab.rs` and
+   `third_party/appflowy-cloud/libs/collab-rt-entity/src/realtime_proto.rs`, so
+   clean checkouts and cached CI builds compile deterministically.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

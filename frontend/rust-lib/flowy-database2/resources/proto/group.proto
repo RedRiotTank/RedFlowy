@@ -1,0 +1,40 @@
+syntax = "proto3";
+import "row_entities.proto";
+message GroupSettingPB {
+    string id = 1;
+    string field_id = 2;
+    bytes content = 3;
+}
+message RepeatedGroupSettingPB {
+    repeated GroupSettingPB items = 1;
+}
+message RepeatedGroupPB {
+    repeated GroupPB items = 1;
+}
+message GroupPB {
+    string field_id = 1;
+    string group_id = 2;
+    repeated RowMetaPB rows = 4;
+    bool is_default = 5;
+    bool is_visible = 6;
+}
+message GroupByFieldPayloadPB {
+    string field_id = 1;
+    string view_id = 2;
+    bytes setting_content = 3;
+}
+message UpdateGroupPB {
+    string view_id = 1;
+    string group_id = 2;
+    oneof one_of_name { string name = 3; };
+    oneof one_of_visible { bool visible = 4; };
+}
+message CreateGroupPayloadPB {
+    string view_id = 1;
+    string group_config_id = 2;
+    string name = 3;
+}
+message DeleteGroupPayloadPB {
+    string view_id = 1;
+    string group_id = 2;
+}

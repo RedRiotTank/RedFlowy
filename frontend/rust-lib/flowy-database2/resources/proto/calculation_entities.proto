@@ -1,0 +1,20 @@
+syntax = "proto3";
+message CalculationPB {
+    string id = 1;
+    string field_id = 2;
+    CalculationType calculation_type = 3;
+    string value = 4;
+}
+message RepeatedCalculationsPB {
+    repeated CalculationPB items = 1;
+}
+enum CalculationType {
+    Average = 0;
+    Max = 1;
+    Median = 2;
+    Min = 3;
+    Sum = 4;
+    Count = 5;
+    CountEmpty = 6;
+    CountNonEmpty = 7;
+}

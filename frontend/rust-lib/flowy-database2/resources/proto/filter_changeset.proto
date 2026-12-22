@@ -1,0 +1,6 @@
+syntax = "proto3";
+import "util.proto";
+message FilterChangesetNotificationPB {
+    string view_id = 1;
+    RepeatedFilterPB filters = 2;
+}

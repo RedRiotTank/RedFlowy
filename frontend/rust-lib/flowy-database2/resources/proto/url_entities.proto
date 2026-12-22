@@ -1,0 +1,8 @@
+syntax = "proto3";
+message URLCellDataPB {
+    string content = 1;
+}
+message URLTypeOptionPB {
+    string url = 1;
+    string content = 2;
+}

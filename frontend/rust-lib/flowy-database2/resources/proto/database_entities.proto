@@ -1,0 +1,97 @@
+syntax = "proto3";
+import "setting_entities.proto";
+import "field_entities.proto";
+import "row_entities.proto";message DatabasePB {
+    string id = 1;
+    repeated FieldIdPB fields = 2;
+    repeated RowMetaPB rows = 3;
+    DatabaseLayoutPB layout_type = 4;
+}
+message CreateDatabaseViewPayloadPB {
+    string name = 1;
+    string view_id = 2;
+    DatabaseLayoutPB layout_type = 3;
+}
+message DatabaseIdPB {
+    string value = 1;
+}
+message RepeatedDatabaseIdPB {
+    repeated DatabaseIdPB value = 1;
+}
+message DatabaseViewIdPB {
+    string value = 1;
+}
+message MoveFieldPayloadPB {
+    string view_id = 1;
+    string from_field_id = 2;
+    string to_field_id = 3;
+}
+message MoveRowPayloadPB {
+    string view_id = 1;
+    string from_row_id = 2;
+    string to_row_id = 3;
+}
+message MoveGroupRowPayloadPB {
+    string view_id = 1;
+    string from_row_id = 2;
+    string to_group_id = 3;
+    oneof one_of_to_row_id { string to_row_id = 4; };
+    string from_group_id = 5;
+}
+message DatabaseMetaPB {
+    string database_id = 1;
+    string view_id = 2;
+}
+message RepeatedDatabaseDescriptionPB {
+    repeated DatabaseMetaPB items = 1;
+}
+message DatabaseGroupIdPB {
+    string view_id = 1;
+    string group_id = 2;
+}
+message DatabaseLayoutMetaPB {
+    string view_id = 1;
+    DatabaseLayoutPB layout = 2;
+}
+message DatabaseSyncStatePB {
+    DatabaseSyncState value = 1;
+}
+message DatabaseSnapshotStatePB {
+    int64 new_snapshot_id = 1;
+}
+message RepeatedDatabaseSnapshotPB {
+    repeated DatabaseSnapshotPB items = 1;
+}
+message DatabaseSnapshotPB {
+    int64 snapshot_id = 1;
+    string snapshot_desc = 2;
+    int64 created_at = 3;
+    bytes data = 4;
+}
+message RemoveCoverPayloadPB {
+    string view_id = 1;
+    string row_id = 2;
+}
+message RepeatedCustomPromptPB {
+    repeated CustomPromptPB items = 1;
+}
+message CustomPromptPB {
+    string id = 1;
+    string name = 2;
+    string content = 3;
+    string example = 4;
+    string category = 5;
+}
+message CustomPromptDatabaseConfigPB {
+    string view_id = 1;
+    string title_field_id = 2;
+    string content_field_id = 3;
+    oneof one_of_example_field_id { string example_field_id = 4; };
+    oneof one_of_category_field_id { string category_field_id = 5; };
+}
+enum DatabaseSyncState {
+    InitSyncBegin = 0;
+    InitSyncEnd = 1;
+    Syncing = 2;
+    SyncFinished = 3;
+}

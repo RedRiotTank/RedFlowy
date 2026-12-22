@@ -1,0 +1,84 @@
+syntax = "proto3";
+import "file_entities.proto";
+import "position_entities.proto";message RowPB {
+    string id = 1;
+    int32 height = 2;
+}
+message RowMetaPB {
+    string id = 1;
+    oneof one_of_document_id { string document_id = 2; };
+    oneof one_of_icon { string icon = 3; };
+    oneof one_of_is_document_empty { bool is_document_empty = 4; };
+    oneof one_of_attachment_count { int64 attachment_count = 5; };
+    oneof one_of_cover { RowCoverPB cover = 6; };
+}
+message RowCoverPB {
+    string data = 1;
+    FileUploadTypePB upload_type = 2;
+    CoverTypePB cover_type = 3;
+}
+message RepeatedRowMetaPB {
+    repeated RowMetaPB items = 1;
+}
+message UpdateRowMetaChangesetPB {
+    string id = 1;
+    string view_id = 2;
+    oneof one_of_icon_url { string icon_url = 3; };
+    oneof one_of_cover { RowCoverPB cover = 4; };
+    oneof one_of_is_document_empty { bool is_document_empty = 5; };
+    oneof one_of_attachment_count { int64 attachment_count = 6; };
+}
+message UpdateRowPayloadPB {
+    string row_id = 1;
+    oneof one_of_insert_document { bool insert_document = 2; };
+    oneof one_of_insert_comment { RowCommentPayloadPB insert_comment = 3; };
+}
+message RowCommentPayloadPB {
+    string uid = 1;
+    string comment = 2;
+}
+message OptionalRowPB {
+    oneof one_of_row { RowPB row = 1; };
+}
+message InsertedRowPB {
+    RowMetaPB row_meta = 1;
+    oneof one_of_index { int32 index = 2; };
+    bool is_new = 3;
+    bool is_hidden_in_view = 4;
+}
+message UpdatedRowPB {
+    string row_id = 1;
+    repeated string field_ids = 2;
+    oneof one_of_row_meta { RowMetaPB row_meta = 3; };
+}
+message DatabaseViewRowIdPB {
+    string view_id = 1;
+    string row_id = 2;
+    oneof one_of_group_id { string group_id = 3; };
+}
+message RepeatedRowIdPB {
+    string view_id = 1;
+    repeated string row_ids = 2;
+}
+message CreateRowPayloadPB {
+    string view_id = 1;
+    OrderObjectPositionPB row_position = 2;
+    oneof one_of_group_id { string group_id = 3; };
+    map<string, string> data = 4;
+}
+message SummaryRowPB {
+    string view_id = 1;
+    string row_id = 2;
+    string field_id = 3;
+}
+message TranslateRowPB {
+    string view_id = 1;
+    string row_id = 2;
+    string field_id = 3;
+}
+enum CoverTypePB {
+    ColorCover = 0;
+    FileCover = 1;
+    AssetCover = 2;
+    GradientCover = 3;
+}

@@ -1,0 +1,36 @@
+syntax = "proto3";
+message SelectionPB {
+    string block_id = 1;
+    uint32 index = 2;
+    uint32 length = 3;
+}
+message RangePB {
+    SelectionPB start = 1;
+    SelectionPB end = 2;
+}
+message ParseTypePB {
+    bool json = 1;
+    bool html = 2;
+    bool text = 3;
+}
+message ConvertDocumentPayloadPB {
+    string document_id = 1;
+    oneof one_of_range { RangePB range = 2; };
+    ParseTypePB parse_types = 3;
+}
+message ConvertDocumentResponsePB {
+    oneof one_of_json { string json = 1; };
+    oneof one_of_html { string html = 2; };
+    oneof one_of_text { string text = 3; };
+}
+message ConvertDataToJsonPayloadPB {
+    string data = 1;
+    InputType input_type = 2;
+}
+message ConvertDataToJsonResponsePB {
+    string json = 1;
+}
+enum InputType {
+    Html = 0;
+    PlainText = 1;
+}

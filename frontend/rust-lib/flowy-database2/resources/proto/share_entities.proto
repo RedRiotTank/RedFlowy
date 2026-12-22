@@ -1,0 +1,9 @@
+syntax = "proto3";
+message DatabaseExportDataPB {
+    DatabaseExportDataType export_type = 1;
+    string data = 2;
+}
+enum DatabaseExportDataType {
+    CSV = 0;
+    RawDatabaseData = 1;
+}

@@ -1,0 +1,88 @@
+syntax = "proto3";
+import "date_time.proto";
+import "user_profile.proto";message UserPreferencesPB {
+    string user_id = 1;
+    AppearanceSettingsPB appearance_setting = 2;
+    DateTimeSettingsPB date_time_settings = 3;
+}
+message AppearanceSettingsPB {
+    string theme = 1;
+    ThemeModePB theme_mode = 2;
+    string font = 3;
+    string monospace_font = 4;
+    LocaleSettingsPB locale = 5;
+    bool reset_to_default = 6;
+    map<string, string> setting_key_value = 7;
+    bool is_menu_collapsed = 8;
+    double menu_offset = 9;
+    LayoutDirectionPB layout_direction = 10;
+    TextDirectionPB text_direction = 11;
+    DocumentSettingsPB document_setting = 12;
+    bool enable_rtl_toolbar_items = 13;
+}
+message LocaleSettingsPB {
+    string language_code = 1;
+    string country_code = 2;
+}
+message DocumentSettingsPB {
+    oneof one_of_cursor_color { string cursor_color = 1; };
+    oneof one_of_selection_color { string selection_color = 2; };
+}
+message CloudSettingPB {
+    bool enable_sync = 1;
+    bool enable_encrypt = 2;
+    string encrypt_secret = 3;
+    string server_url = 4;
+}
+message UpdateCloudConfigPB {
+    oneof one_of_enable_sync { bool enable_sync = 1; };
+    oneof one_of_enable_encrypt { bool enable_encrypt = 2; };
+}
+message UserSecretPB {
+    int64 user_id = 1;
+    string encryption_secret = 2;
+    EncryptionTypePB encryption_type = 3;
+    string encryption_sign = 4;
+}
+message UserEncryptionConfigurationPB {
+    bool require_secret = 1;
+}
+message NetworkStatePB {
+    NetworkTypePB ty = 1;
+}
+message DateTimeSettingsPB {
+    UserDateFormatPB date_format = 1;
+    UserTimeFormatPB time_format = 2;
+    string timezone_id = 3;
+}
+message NotificationSettingsPB {
+    bool notifications_enabled = 1;
+}
+message AppFlowyCloudSettingPB {
+    bool base_url = 1;
+    bool ws_addr = 2;
+    string gotrue_url = 3;
+}
+enum ThemeModePB {
+    Light = 0;
+    Dark = 1;
+    System = 2;
+}
+enum LayoutDirectionPB {
+    LTRLayout = 0;
+    RTLLayout = 1;
+}
+enum TextDirectionPB {
+    LTR = 0;
+    RTL = 1;
+    AUTO = 2;
+    FALLBACK = 3;
+}
+enum NetworkTypePB {
+    NetworkUnknown = 0;
+    Wifi = 1;
+    Cell = 2;
+    Ethernet = 3;
+    Bluetooth = 4;
+    VPN = 5;
+}

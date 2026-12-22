@@ -1,0 +1,32 @@
+syntax = "proto3";
+import "field_entities.proto";
+message CreateSelectOptionPayloadPB {
+    string field_id = 1;
+    string view_id = 2;
+    string option_name = 3;
+}
+message CellIdPB {
+    string view_id = 1;
+    string field_id = 2;
+    string row_id = 3;
+}
+message CellPB {
+    string field_id = 1;
+    string row_id = 2;
+    bytes data = 3;
+    oneof one_of_field_type { FieldType field_type = 4; };
+}
+message RepeatedCellPB {
+    repeated CellPB items = 1;
+}
+message CellChangesetPB {
+    string view_id = 1;
+    string row_id = 2;
+    string field_id = 3;
+    string cell_changeset = 4;
+}
+message CellChangesetNotifyPB {
+    string view_id = 1;
+    string row_id = 2;
+    string field_id = 3;
+}

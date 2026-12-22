@@ -1,0 +1,25 @@
+syntax = "proto3";
+import "cell_entities.proto";
+message RelationCellDataPB {
+    repeated string row_ids = 1;
+}
+message RelationCellChangesetPB {
+    string view_id = 1;
+    CellIdPB cell_id = 2;
+    repeated string inserted_row_ids = 3;
+    repeated string removed_row_ids = 4;
+}
+message RelationTypeOptionPB {
+    string database_id = 1;
+}
+message RelatedRowDataPB {
+    string row_id = 1;
+    string name = 2;
+}
+message RepeatedRelatedRowDataPB {
+    repeated RelatedRowDataPB rows = 1;
+}
+message GetRelatedRowDataPB {
+    string database_id = 1;
+    repeated string row_ids = 2;
+}

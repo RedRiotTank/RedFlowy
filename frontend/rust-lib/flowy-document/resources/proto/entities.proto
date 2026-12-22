@@ -1,0 +1,182 @@
+syntax = "proto3";
+message EncodedCollabPB {
+    bytes state_vector = 1;
+    bytes doc_state = 2;
+}
+message OpenDocumentPayloadPB {
+    string document_id = 1;
+}
+message DocumentRedoUndoPayloadPB {
+    string document_id = 1;
+}
+message DocumentRedoUndoResponsePB {
+    bool can_undo = 1;
+    bool can_redo = 2;
+    bool is_success = 3;
+}
+message UploadFileParamsPB {
+    string workspace_id = 1;
+    string document_id = 2;
+    string local_file_path = 3;
+}
+message UploadedFilePB {
+    string url = 1;
+    string local_file_path = 2;
+}
+message DownloadFilePB {
+    string url = 1;
+    string local_file_path = 2;
+}
+message DeleteFilePB {
+    string url = 1;
+}
+message CreateDocumentPayloadPB {
+    string document_id = 1;
+    oneof one_of_initial_data { DocumentDataPB initial_data = 2; };
+}
+message CloseDocumentPayloadPB {
+    string document_id = 1;
+}
+message ApplyActionPayloadPB {
+    string document_id = 1;
+    repeated BlockActionPB actions = 2;
+}
+message DocumentDataPB {
+    string page_id = 1;
+    map<string, BlockPB> blocks = 2;
+    MetaPB meta = 3;
+}
+message DocumentTextPB {
+    string text = 1;
+}
+message BlockPB {
+    string id = 1;
+    string ty = 2;
+    string data = 3;
+    string parent_id = 4;
+    string children_id = 5;
+    oneof one_of_external_id { string external_id = 6; };
+    oneof one_of_external_type { string external_type = 7; };
+}
+message MetaPB {
+    map<string, ChildrenPB> children_map = 1;
+    map<string, string> text_map = 2;
+}
+message ChildrenPB {
+    repeated string children = 1;
+}
+message BlockActionPB {
+    BlockActionTypePB action = 1;
+    BlockActionPayloadPB payload = 2;
+}
+message BlockActionPayloadPB {
+    oneof one_of_block { BlockPB block = 1; };
+    oneof one_of_prev_id { string prev_id = 2; };
+    oneof one_of_parent_id { string parent_id = 3; };
+    oneof one_of_text_id { string text_id = 4; };
+    oneof one_of_delta { string delta = 5; };
+}
+message DocEventPB {
+    repeated BlockEventPB events = 1;
+    bool is_remote = 2;
+    oneof one_of_new_snapshot { DocumentDataPB new_snapshot = 3; };
+}
+message BlockEventPB {
+    repeated BlockEventPayloadPB event = 1;
+}
+message BlockEventPayloadPB {
+    DeltaTypePB command = 1;
+    repeated string path = 2;
+    string id = 3;
+    string value = 4;
+}
+message EditPayloadPB {
+    string doc_id = 1;
+    string operations = 2;
+}
+message ExportDataPB {
+    string data = 1;
+    ExportType export_type = 2;
+}
+message ConvertDataPayloadPB {
+    ConvertType convert_type = 1;
+    bytes data = 2;
+}
+message RepeatedDocumentSnapshotMetaPB {
+    repeated DocumentSnapshotMetaPB items = 1;
+}
+message DocumentSnapshotMetaPB {
+    string snapshot_id = 1;
+    string object_id = 2;
+    int64 created_at = 3;
+}
+message DocumentSnapshotPB {
+    string object_id = 1;
+    bytes encoded_v1 = 2;
+}
+message DocumentSnapshotStatePB {
+    int64 new_snapshot_id = 1;
+}
+message DocumentSyncStatePB {
+    DocumentSyncState value = 1;
+}
+message TextDeltaPayloadPB {
+    string document_id = 1;
+    string text_id = 2;
+    oneof one_of_delta { string delta = 3; };
+}
+message DocumentAwarenessStatesPB {
+    map<string, DocumentAwarenessStatePB> value = 1;
+}
+message UpdateDocumentAwarenessStatePB {
+    string document_id = 1;
+    oneof one_of_selection { DocumentAwarenessSelectionPB selection = 2; };
+    oneof one_of_metadata { string metadata = 3; };
+}
+message DocumentAwarenessStatePB {
+    int64 version = 1;
+    DocumentAwarenessUserPB user = 2;
+    oneof one_of_selection { DocumentAwarenessSelectionPB selection = 3; };
+    oneof one_of_metadata { string metadata = 4; };
+    int64 timestamp = 5;
+}
+message DocumentAwarenessUserPB {
+    int64 uid = 1;
+    string device_id = 2;
+}
+message DocumentAwarenessSelectionPB {
+    DocumentAwarenessPositionPB start = 1;
+    DocumentAwarenessPositionPB end = 2;
+}
+message DocumentAwarenessPositionPB {
+    repeated uint64 path = 1;
+    uint64 offset = 2;
+}
+enum BlockActionTypePB {
+    Insert = 0;
+    Update = 1;
+    Delete = 2;
+    Move = 3;
+    InsertText = 4;
+    ApplyTextDelta = 5;
+}
+enum DeltaTypePB {
+    Inserted = 0;
+    Updated = 1;
+    Removed = 2;
+}
+enum ExportType {
+    Text = 0;
+    Markdown = 1;
+    Link = 2;
+    HTML = 3;
+}
+enum ConvertType {
+    Json = 0;
+}
+enum DocumentSyncState {
+    InitSyncBegin = 0;
+    InitSyncEnd = 1;
+    Syncing = 2;
+    SyncFinished = 3;
+}

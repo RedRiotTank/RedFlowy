@@ -1,0 +1,35 @@
+syntax = "proto3";
+import "cell_entities.proto";
+message DateCellDataPB {
+    oneof one_of_timestamp { int64 timestamp = 1; };
+    oneof one_of_end_timestamp { int64 end_timestamp = 2; };
+    bool include_time = 3;
+    bool is_range = 4;
+    string reminder_id = 5;
+}
+message DateCellChangesetPB {
+    CellIdPB cell_id = 1;
+    oneof one_of_timestamp { int64 timestamp = 2; };
+    oneof one_of_end_timestamp { int64 end_timestamp = 3; };
+    oneof one_of_include_time { bool include_time = 4; };
+    oneof one_of_is_range { bool is_range = 5; };
+    oneof one_of_clear_flag { bool clear_flag = 6; };
+    oneof one_of_reminder_id { string reminder_id = 7; };
+}
+message DateTypeOptionPB {
+    DateFormatPB date_format = 1;
+    TimeFormatPB time_format = 2;
+    string timezone_id = 3;
+}
+enum DateFormatPB {
+    Local = 0;
+    US = 1;
+    ISO = 2;
+    Friendly = 3;
+    DayMonthYear = 4;
+    FriendlyFull = 5;
+}
+enum TimeFormatPB {
+    TwelveHour = 0;
+    TwentyFourHour = 1;
+}

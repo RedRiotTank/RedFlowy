@@ -1,0 +1,4 @@
+syntax = "proto3";
+message RichTextTypeOptionPB {
+    string data = 1;
+}

@@ -1,0 +1,22 @@
+syntax = "proto3";
+enum FolderNotification {
+    Unknown = 0;
+    DidCreateWorkspace = 1;
+    DidUpdateWorkspace = 2;
+    DidUpdateWorkspaceViews = 3;
+    DidUpdateWorkspaceSetting = 4;
+    DidUpdateView = 10;
+    DidUpdateChildViews = 11;
+    DidDeleteView = 12;
+    DidRestoreView = 13;
+    DidMoveViewToTrash = 14;
+    DidUpdateTrash = 15;
+    DidUpdateFolderSnapshotState = 16;
+    DidUpdateFolderSyncUpdate = 17;
+    DidFavoriteView = 36;
+    DidUnfavoriteView = 37;
+    DidUpdateRecentViews = 38;
+    DidUpdateSectionViews = 39;
+    DidUpdateSharedViews = 40;
+    DidUpdateSharedUsers = 41;
+}

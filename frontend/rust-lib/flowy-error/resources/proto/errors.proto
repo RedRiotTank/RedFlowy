@@ -1,0 +1,7 @@
+syntax = "proto3";
+import "code.proto";
+message FlowyError {
+    ErrorCode code = 1;
+    string msg = 2;
+    bytes payload = 3;
+}

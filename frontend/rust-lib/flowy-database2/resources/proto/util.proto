@@ -1,0 +1,36 @@
+syntax = "proto3";
+import "field_entities.proto";
+message FilterPB {
+    string id = 1;
+    FilterType filter_type = 2;
+    repeated FilterPB children = 3;
+    oneof one_of_data { FilterDataPB data = 4; };
+}
+message FilterDataPB {
+    string field_id = 1;
+    FieldType field_type = 2;
+    bytes data = 3;
+}
+message RepeatedFilterPB {
+    repeated FilterPB items = 1;
+}
+message InsertFilterPB {
+    oneof one_of_parent_filter_id { string parent_filter_id = 1; };
+    FilterDataPB data = 2;
+}
+message UpdateFilterTypePB {
+    string filter_id = 1;
+    FilterType filter_type = 2;
+}
+message UpdateFilterDataPB {
+    string filter_id = 1;
+    FilterDataPB data = 2;
+}
+message DeleteFilterPB {
+    string filter_id = 1;
+}
+enum FilterType {
+    Data = 0;
+    And = 1;
+    Or = 2;
+}

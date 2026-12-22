@@ -1,0 +1,181 @@
+syntax = "proto3";
+message WorkspaceMemberPB {
+    string email = 1;
+    string name = 2;
+    AFRolePB role = 3;
+    oneof one_of_avatar_url { string avatar_url = 4; };
+    oneof one_of_joined_at { int64 joined_at = 5; };
+}
+message RepeatedWorkspaceMemberPB {
+    repeated WorkspaceMemberPB items = 1;
+}
+message WorkspaceMemberInvitationPB {
+    string workspace_id = 1;
+    string invitee_email = 2;
+    AFRolePB role = 3;
+}
+message RepeatedWorkspaceInvitationPB {
+    repeated WorkspaceInvitationPB items = 1;
+}
+message WorkspaceInvitationPB {
+    string invite_id = 1;
+    string workspace_id = 2;
+    string workspace_name = 3;
+    string inviter_email = 4;
+    string inviter_name = 5;
+    string status = 6;
+    int64 updated_at_timestamp = 7;
+}
+message AcceptWorkspaceInvitationPB {
+    string invite_id = 1;
+}
+message AddWorkspaceMemberPB {
+    string workspace_id = 1;
+    string email = 2;
+}
+message QueryWorkspacePB {
+    string workspace_id = 1;
+}
+message RemoveWorkspaceMemberPB {
+    string workspace_id = 1;
+    string email = 2;
+}
+message UpdateWorkspaceMemberPB {
+    string workspace_id = 1;
+    string email = 2;
+    AFRolePB role = 3;
+}
+message UserWorkspaceIdPB {
+    string workspace_id = 1;
+}
+message OpenUserWorkspacePB {
+    string workspace_id = 1;
+    WorkspaceTypePB workspace_type = 2;
+}
+message CancelWorkspaceSubscriptionPB {
+    string workspace_id = 1;
+    SubscriptionPlanPB plan = 2;
+    string reason = 3;
+}
+message SuccessWorkspaceSubscriptionPB {
+    string workspace_id = 1;
+    oneof one_of_plan { SubscriptionPlanPB plan = 2; };
+}
+message WorkspaceMemberIdPB {
+    int64 uid = 1;
+}
+message CreateWorkspacePB {
+    string name = 1;
+    WorkspaceTypePB workspace_type = 2;
+}
+message RenameWorkspacePB {
+    string workspace_id = 1;
+    string new_name = 2;
+}
+message ChangeWorkspaceIconPB {
+    string workspace_id = 1;
+    string new_icon = 2;
+}
+message SubscribeWorkspacePB {
+    string workspace_id = 1;
+    RecurringIntervalPB recurring_interval = 2;
+    SubscriptionPlanPB workspace_subscription_plan = 3;
+    string success_url = 4;
+}
+message PaymentLinkPB {
+    string payment_link = 1;
+}
+message WorkspaceUsagePB {
+    uint64 member_count = 1;
+    uint64 member_count_limit = 2;
+    uint64 storage_bytes = 3;
+    uint64 storage_bytes_limit = 4;
+    bool storage_bytes_unlimited = 5;
+    uint64 ai_responses_count = 6;
+    uint64 ai_responses_count_limit = 7;
+    bool ai_responses_unlimited = 8;
+    bool local_ai = 9;
+}
+message BillingPortalPB {
+    string url = 1;
+}
+message WorkspaceSettingsPB {
+    bool disable_search_indexing = 1;
+    string ai_model = 2;
+    WorkspaceTypePB workspace_type = 3;
+}
+message UpdateUserWorkspaceSettingPB {
+    string workspace_id = 1;
+    oneof one_of_disable_search_indexing { bool disable_search_indexing = 2; };
+    oneof one_of_ai_model { string ai_model = 3; };
+}
+message WorkspaceSubscriptionInfoPB {
+    WorkspacePlanPB plan = 1;
+    WorkspaceSubscriptionV2PB plan_subscription = 2;
+    repeated WorkspaceAddOnPB add_ons = 3;
+}
+message WorkspaceAddOnPB {
+    WorkspaceAddOnPBType type_ = 1;
+    WorkspaceSubscriptionV2PB add_on_subscription = 2;
+}
+message WorkspaceSubscriptionV2PB {
+    string workspace_id = 1;
+    SubscriptionPlanPB subscription_plan = 2;
+    WorkspaceSubscriptionStatusPB status = 3;
+    int64 end_date = 4;
+    RecurringIntervalPB interval = 5;
+}
+message UpdateWorkspaceSubscriptionPaymentPeriodPB {
+    string workspace_id = 1;
+    SubscriptionPlanPB plan = 2;
+    RecurringIntervalPB recurring_interval = 3;
+}
+message RepeatedSubscriptionPlanDetailPB {
+    repeated SubscriptionPlanDetailPB items = 1;
+}
+message SubscriptionPlanDetailPB {
+    CurrencyPB currency = 1;
+    int64 price_cents = 2;
+    RecurringIntervalPB recurring_interval = 3;
+    SubscriptionPlanPB plan = 4;
+}
+enum AFRolePB {
+    Owner = 0;
+    Member = 1;
+    Guest = 2;
+}
+enum WorkspaceTypePB {
+    LocalW = 0;
+    ServerW = 1;
+}
+enum AuthTypePB {
+    Local = 0;
+    Server = 1;
+}
+enum RecurringIntervalPB {
+    Month = 0;
+    Year = 1;
+}
+enum SubscriptionPlanPB {
+    Free = 0;
+    Pro = 1;
+    Team = 2;
+    AiMax = 3;
+    AiLocal = 4;
+}
+enum WorkspacePlanPB {
+    FreePlan = 0;
+    ProPlan = 1;
+    TeamPlan = 2;
+}
+enum WorkspaceAddOnPBType {
+    AddOnAiLocal = 0;
+    AddOnAiMax = 1;
+}
+enum WorkspaceSubscriptionStatusPB {
+    Active = 0;
+    Canceled = 1;
+}
+enum CurrencyPB {
+    USD = 0;
+}

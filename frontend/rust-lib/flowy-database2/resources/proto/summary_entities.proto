@@ -1,0 +1,4 @@
+syntax = "proto3";
+message SummarizationTypeOptionPB {
+    bool auto_fill = 1;
+}

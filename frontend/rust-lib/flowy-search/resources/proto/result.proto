@@ -1,0 +1,49 @@
+syntax = "proto3";
+message SearchResponsePB {
+    oneof one_of_search_result { RepeatedSearchResponseItemPB search_result = 1; };
+    oneof one_of_search_summary { RepeatedSearchSummaryPB search_summary = 2; };
+    oneof one_of_local_search_result { RepeatedLocalSearchResponseItemPB local_search_result = 3; };
+    bool searching = 4;
+    bool generating_ai_summary = 5;
+}
+message RepeatedSearchSummaryPB {
+    repeated SearchSummaryPB items = 1;
+}
+message SearchSummaryPB {
+    string content = 1;
+    repeated SearchSourcePB sources = 2;
+    string highlights = 3;
+}
+message SearchSourcePB {
+    string id = 1;
+    string display_name = 2;
+    oneof one_of_icon { ResultIconPB icon = 3; };
+}
+message RepeatedSearchResponseItemPB {
+    repeated SearchResponseItemPB items = 1;
+}
+message SearchResponseItemPB {
+    string id = 1;
+    string display_name = 2;
+    oneof one_of_icon { ResultIconPB icon = 3; };
+    string workspace_id = 4;
+    string content = 5;
+}
+message RepeatedLocalSearchResponseItemPB {
+    repeated LocalSearchResponseItemPB items = 1;
+}
+message LocalSearchResponseItemPB {
+    string id = 1;
+    string display_name = 2;
+    oneof one_of_icon { ResultIconPB icon = 3; };
+    string workspace_id = 4;
+}
+message ResultIconPB {
+    ResultIconTypePB ty = 1;
+    string value = 2;
+}
+enum ResultIconTypePB {
+    Emoji = 0;
+    Url = 1;
+    Icon = 2;
+}
