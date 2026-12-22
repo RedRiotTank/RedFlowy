@@ -27,9 +27,14 @@ RedFlowy can be self-hosted as a small Docker Compose stack:
 cd deploy/compose
 cp .env.example .env
 $EDITOR .env
+# The nginx service joins this external reverse-proxy network; create it once if needed.
+docker network inspect proxy_net >/dev/null 2>&1 || docker network create proxy_net
 docker compose --env-file .env pull
 docker compose --env-file .env up -d
 ```
+
+To pin a stable release, set the image tags explicitly (for example
+`ghcr.io/redriottank/redflowy-server:v0.1.0`) or use the moving `:latest` tag.
 
 Set `APPFLOWY_BASE_URL` and `APPFLOWY_WS_BASE_URL` to the public URL where
 RedFlowy will be served (web, API, GoTrue and WebSocket all live under the same
