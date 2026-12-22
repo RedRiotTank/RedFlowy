@@ -4,6 +4,7 @@ import { ReactEditor } from 'slate-react';
 
 import { useRemoteSelectionsSelector } from '@/application/awareness';
 import { useEditorContext } from '@/components/editor/EditorContext';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { renderColor } from '@/utils/color';
 
@@ -19,6 +20,7 @@ interface RemoteSelectionPosition {
   uid: number;
   deviceId: string;
   name: string;
+  avatar?: string;
   cursorColor: string;
   selectionColor: string;
   isCollapsed: boolean;
@@ -116,6 +118,7 @@ export const RemoteSelectionsLayer: React.FC<RemoteSelectionsLayerProps> = ({ ed
           positions.push({
             uid: selection.uid,
             name: selection.name,
+            avatar: selection.avatar,
             deviceId: selection.deviceId,
             cursorColor: selection.cursorColor,
             selectionColor: selection.selectionColor,
@@ -156,6 +159,7 @@ export const RemoteSelectionsLayer: React.FC<RemoteSelectionsLayerProps> = ({ ed
 const RemoteSelectionRenderer: React.FC<RemoteSelectionPosition> = ({
   uid,
   name,
+  avatar,
   cursorColor,
   selectionColor,
   isCollapsed,
@@ -197,24 +201,29 @@ const RemoteSelectionRenderer: React.FC<RemoteSelectionPosition> = ({
         />
       )}
 
-      {/* User card */}
+      {/* Remote user marker */}
       <div
+        data-remote-cursor={uid}
+        title={name}
         style={{
           position: 'absolute',
-          left: anchorPosition.x,
-          top: anchorPosition.y - 25,
-          backgroundColor: renderColor(cursorColor),
-          color: 'var(--text-text-primary)',
-          padding: '3px 8px',
-          borderRadius: '4px',
-          fontSize: '12px',
-          fontWeight: '500',
-          whiteSpace: 'nowrap',
-          transform: 'translateX(0)',
-          zIndex: 3,
+          left: anchorPosition.x - 10,
+          top: anchorPosition.y - 28,
+          zIndex: 4,
+          pointerEvents: 'none',
         }}
       >
-        {name}
+        <Avatar
+          className={'shadow-md'}
+          style={{
+            width: '22px',
+            height: '22px',
+            boxShadow: `0 0 0 2px ${renderColor(cursorColor)}, 0 2px 6px rgba(0, 0, 0, 0.2)`,
+          }}
+        >
+          {avatar ? <AvatarImage src={avatar} alt={name} className={'object-cover'} /> : null}
+          <AvatarFallback>{name || 'Anonymous'}</AvatarFallback>
+        </Avatar>
       </div>
     </>
   );

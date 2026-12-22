@@ -4,8 +4,12 @@
     {
       "type": "heading",
       "data": {
-        "level": 1,
-        "delta": [{ "insert": "RedFlowy Desktop on macOS, Windows, and Linux" }]
+        "level": 2,
+        "delta": [
+          {
+            "insert": "RedFlowy Desktop"
+          }
+        ]
       }
     },
     {
@@ -13,267 +17,183 @@
       "data": {
         "delta": [
           {
-            "insert": "Download",
-            "attributes": { "href": "https://appflowy.io/download" }
+            "insert": "The RedFlowy desktop app brings the same workspaces and real-time collaboration to Windows, macOS, and Linux. Build it from source or check the latest instructions in the "
           },
-          { "insert": " " }
-        ]
-      }
-    },
-    {
-      "type": "heading",
-      "data": { "level": 3, "delta": [{ "insert": "Basics" }] }
-    },
-    {
-      "type": "todo_list",
-      "data": {
-        "checked": false,
-        "delta": [{ "insert": "Click anywhere and just start typing." }]
-      }
-    },
-    {
-      "type": "todo_list",
-      "data": {
-        "checked": false,
-        "delta": [
           {
-            "insert": "Highlight",
-            "attributes": { "bg_color": "0x4dffeb3b" }
+            "insert": "RedFlowy GitHub repository",
+            "attributes": {
+              "href": "https://github.com/RedRiotTank/RedFlowy"
+            }
           },
-          { "insert": " any text, and use the editing menu to " },
-          { "insert": "style", "attributes": { "italic": true } },
-          { "insert": " " },
-          { "insert": "your", "attributes": { "bold": true } },
-          { "insert": " " },
-          { "insert": "writing", "attributes": { "underline": true } },
-          { "insert": " " },
-          { "insert": "however", "attributes": { "code": true } },
-          { "insert": " you " },
-          { "insert": "like.", "attributes": { "strikethrough": true } }
-        ]
-      }
-    },
-    {
-      "type": "todo_list",
-      "children": [
-        {
-          "type": "todo_list",
-          "data": {
-            "checked": false,
-            "delta": [
-              { "insert": "Type " },
-              { "insert": "/", "attributes": { "code": true } },
-              { "insert": " followed by " },
-              { "insert": "/bullet", "attributes": { "code": true } },
-              { "insert": " or " },
-              { "insert": "/num", "attributes": { "code": true } },
-              {
-                "insert": " to create a list. ",
-                "attributes": { "code": false }
-              }
-            ]
-          }
-        }
-      ],
-      "data": {
-        "checked": false,
-        "delta": [
-          { "insert": "As soon as you type " },
           {
-            "insert": "/",
-            "attributes": { "code": true, "font_color": "0xff00b5ff" }
-          },
-          { "insert": " a menu will pop up. Select " },
-          {
-            "insert": "different types",
-            "attributes": { "bg_color": "0x4d9c27b0" }
-          },
-          { "insert": " of content blocks you can add." }
-        ]
-      }
-    },
-    {
-      "type": "todo_list",
-      "data": {
-        "checked": true,
-        "delta": [
-          { "insert": "Click " },
-          { "insert": "+ New Page ", "attributes": { "code": true } },
-          { "insert": "button at the top of your sidebar to" },
-          {
-            "insert": " quickly",
-            "attributes": { "font_color": "0xff9c27b0" }
-          },
-          { "insert": " add a new" },
-          { "insert": " page", "attributes": { "font_color": "0xff795548" } },
-          { "insert": "." }
-        ]
-      }
-    },
-    {
-      "type": "todo_list",
-      "children": [
-        {
-          "type": "bulleted_list",
-          "data": { "delta": [{ "insert": "Document" }] }
-        },
-        {
-          "type": "bulleted_list",
-          "data": { "delta": [{ "insert": "Grid" }] }
-        },
-        {
-          "type": "bulleted_list",
-          "data": { "delta": [{ "insert": "Kanban Board" }] }
-        },
-        {
-          "type": "bulleted_list",
-          "data": { "delta": [{ "insert": "Calendar" }] }
-        },
-        {
-          "type": "bulleted_list",
-          "data": { "delta": [{ "insert": "AI Chat" }] }
-        },
-        {
-          "type": "bulleted_list",
-          "data": {
-            "delta": [
-              {
-                "insert": "or through import",
-                "attributes": { "code": false }
-              }
-            ]
-          }
-        }
-      ],
-      "data": {
-        "checked": false,
-        "delta": [
-          { "insert": "Click " },
-          { "insert": "+", "attributes": { "code": true } },
-          {
-            "insert": " next to any page title or space name in the sidebar to add a new page/subpage:"
+            "insert": "."
           }
         ]
       }
     },
-    { "type": "paragraph", "data": { "delta": [] } },
-    { "type": "divider" },
     {
       "type": "heading",
       "data": {
         "level": 3,
-        "delta": [{ "insert": "Keyboard shortcuts, markdown, and code block" }]
-      }
-    },
-    {
-      "type": "numbered_list",
-      "data": {
         "delta": [
-          { "insert": "Keyboard shortcuts " },
           {
-            "insert": "guide",
-            "attributes": {
-              "href": "https://appflowy.gitbook.io/docs/essential-documentation/shortcuts"
-            }
+            "insert": "Basics"
           }
         ]
       }
     },
     {
-      "type": "numbered_list",
+      "type": "bulleted_list",
       "data": {
         "delta": [
-          { "insert": "Markdown " },
           {
-            "insert": "reference",
-            "attributes": {
-              "href": "https://appflowy.gitbook.io/docs/essential-documentation/markdown"
-            }
+            "insert": "Click anywhere in a document and start typing."
           }
         ]
       }
     },
     {
-      "type": "numbered_list",
+      "type": "bulleted_list",
       "data": {
         "delta": [
-          { "insert": "Type " },
-          { "insert": "/code", "attributes": { "code": true } },
           {
-            "insert": " to insert a code block",
-            "attributes": { "code": false }
+            "insert": "Highlight text to open the formatting menu and style your writing."
           }
         ]
       }
     },
     {
-      "type": "code",
+      "type": "bulleted_list",
       "data": {
-        "language": "rust",
         "delta": [
           {
-            "insert": "// This is the main function.\nfn main() {\n    // Print text to the console.\n    println!(\"Hello World!\");\n}"
+            "insert": "Type / to open the block menu and insert headings, lists, columns, images, databases, and more."
           }
         ]
       }
     },
-    { "type": "paragraph", "data": { "delta": [] } },
-    { "type": "divider" },
-    { "type": "paragraph", "data": { "delta": [] } },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Click + New page in the sidebar to create a page, or use + next to a page or space name to add a subpage."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Use the drag handle next to a block to open its menu. Duplicate, delete, move blocks left or right, or copy a link to a block."
+          }
+        ]
+      }
+    },
     {
       "type": "heading",
       "data": {
-        "align": "center",
         "level": 3,
-        "delta": [{ "insert": "Spaces" }]
+        "delta": [
+          {
+            "insert": "Spaces and collaboration"
+          }
+        ]
       }
     },
     {
       "type": "paragraph",
       "data": {
-        "align": "center",
         "delta": [
-          { "insert": "Create multiple spaces to better organize your work" }
-        ]
-      }
-    },
-    {
-      "type": "multi_image",
-      "data": {
-        "layout": 0,
-        "images": [
           {
-            "type": 1,
-            "url": "https://github.com/RedFlowy-IO/RedFlowy/blob/main/doc/readme/desktop_guide_1.jpg?raw=true"
-          },
-          {
-            "type": 1,
-            "url": "https://github.com/RedFlowy-IO/RedFlowy/blob/main/doc/readme/desktop_guide_2.jpg?raw=true"
+            "insert": "Create multiple spaces to organize work across projects and teams. Open the workspace menu and choose Share & invite members to invite unlimited members, generate invite links, or create guest links that work without an account."
           }
         ]
       }
     },
-    { "type": "paragraph", "data": { "delta": [] } },
-    { "type": "divider" },
-    { "type": "paragraph", "data": { "delta": [] } },
     {
       "type": "heading",
-      "data": { "level": 2, "delta": [{ "insert": "Have a question❓" }] }
-    },
-    {
-      "type": "quote",
       "data": {
+        "level": 3,
         "delta": [
-          { "insert": "Click " },
-          { "insert": "?", "attributes": { "code": true } },
-          { "insert": " at the bottom right for help and support." }
+          {
+            "insert": "Editor tips"
+          }
         ]
       }
     },
-    { "type": "paragraph", "data": { "delta": [] } },
-    { "type": "paragraph", "data": { "delta": [] } },
-    { "type": "paragraph", "data": { "delta": [] } },
-    { "type": "paragraph", "data": { "delta": [] } },
-    { "type": "paragraph", "data": { "delta": [] } }
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Insert 2, 3, or 4 columns with the slash menu and resize them by dragging the divider between columns."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Change the page width from the page menu (...) under Page width."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Type /code to insert a code block."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Make a page private and share it with view-only or edit access from the Share menu."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Click your avatar in the top-right corner to update your profile picture."
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "data": {
+        "bgColor": "0x0",
+        "icon": "💡",
+        "delta": [
+          {
+            "insert": "Need help? Visit the "
+          },
+          {
+            "insert": "RedFlowy GitHub repository",
+            "attributes": {
+              "href": "https://github.com/RedRiotTank/RedFlowy"
+            }
+          },
+          {
+            "insert": " to report issues, ask questions, or contribute."
+          }
+        ]
+      }
+    }
   ]
 }

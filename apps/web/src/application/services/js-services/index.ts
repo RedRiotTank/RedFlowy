@@ -15,6 +15,7 @@ import {
   getUser,
   hasCollabCache,
   hasViewMetaCache,
+  revalidateUser,
 } from '@/application/services/js-services/cache';
 import { StrategyType } from '@/application/services/js-services/cache/types';
 import {
@@ -377,6 +378,27 @@ export class AFClientService implements AFService {
     }
 
     return user;
+  }
+
+  async uploadUserAvatar(file: File) {
+    const token = getTokenParsed();
+    const uuid = token?.user?.id;
+
+    if (!uuid) {
+      return Promise.reject(new Error('You need to be signed in to change your profile picture.'));
+    }
+
+    const fileId = await APIService.uploadUserImageAsset(file);
+    const baseURL = APIService.getAxiosInstance()?.defaults.baseURL || window.location.origin;
+    const iconUrl = `${baseURL.replace(/\/$/, '')}/api/user/asset/image/person/${uuid}/file/${fileId}`;
+
+    await APIService.updateUserMetadata({ icon_url: iconUrl });
+    return revalidateUser(() => APIService.getCurrentUser());
+  }
+
+  async removeUserAvatar() {
+    await APIService.updateUserMetadata({ icon_url: '' });
+    return revalidateUser(() => APIService.getCurrentUser());
   }
 
   async openWorkspace(workspaceId: string) {

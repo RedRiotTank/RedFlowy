@@ -161,9 +161,9 @@ export function useDispatchClearAwareness(awareness?: Awareness) {
         device_id: service?.getDeviceId() || '',
       },
       metadata: JSON.stringify({
-        user_name: currentUser?.name || '',
-        cursor_color: generateUserColors(currentUser?.name || '').cursor_color,
-        selection_color: generateUserColors(currentUser?.name || '').selection_color,
+        user_name: currentUser?.name || currentUser?.email || '',
+        cursor_color: generateUserColors(currentUser?.name || currentUser?.email || '').cursor_color,
+        selection_color: generateUserColors(currentUser?.name || currentUser?.email || '').selection_color,
         user_avatar: currentUser?.avatar || '',
       }),
     });

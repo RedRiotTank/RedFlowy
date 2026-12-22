@@ -1,14 +1,11 @@
-import { SubscriptionPlan, View } from '@/application/types';
+import { View } from '@/application/types';
 import { ReactComponent as RemoveIcon } from '@/assets/icons/close.svg';
 import { ReactComponent as SearchIcon } from '@/assets/icons/search.svg';
-import { ReactComponent as UpgradeIcon } from '@/assets/icons/upgrade.svg';
 import { Popover } from '@/components/_shared/popover';
 import PageIcon from '@/components/_shared/view-icon/PageIcon';
 import { Button, CircularProgress, IconButton, OutlinedInput, Tooltip } from '@mui/material';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import { useSearchParams } from 'react-router-dom';
 
 interface HomePageSettingProps {
   onRemoveHomePage: () => Promise<void>;
@@ -16,11 +13,9 @@ interface HomePageSettingProps {
   homePage?: View;
   publishViews: View[];
   isOwner: boolean;
-  activePlan: SubscriptionPlan | null;
 }
 
 function HomePageSetting({
-  activePlan,
   onRemoveHomePage,
   onUpdateHomePage,
   homePage,
@@ -37,31 +32,6 @@ function HomePageSetting({
     if (!searchText) return publishViews;
     return publishViews.filter((view) => view.name?.toLowerCase().includes(searchText.toLowerCase()));
   }, [publishViews, searchText]);
-
-  const [, setSearch] = useSearchParams();
-  const handleUpgrade = useCallback(async () => {
-    if (!isOwner) return;
-    setSearch((prev) => {
-      prev.set('action', 'change_plan');
-      return prev;
-    });
-  }, [setSearch, isOwner]);
-
-  if (activePlan && activePlan !== SubscriptionPlan.Pro) {
-    return (
-      <Tooltip title={!isOwner ? t('settings.sites.namespace.pleaseAskOwnerToSetHomePage') : undefined}>
-        <Button
-          variant={'contained'}
-          color={'secondary'}
-          size={'small'}
-          onClick={handleUpgrade}
-          endIcon={<UpgradeIcon />}
-        >
-          {t('subscribe.changePlan')}
-        </Button>
-      </Tooltip>
-    );
-  }
 
   return (
     <div className={'flex flex-1 items-center overflow-hidden'}>

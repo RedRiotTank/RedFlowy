@@ -1,4 +1,4 @@
-import { SubscriptionPlan, View } from '@/application/types';
+import { View } from '@/application/types';
 import { ReactComponent as EditIcon } from '@/assets/icons/edit.svg';
 import { useAppHandlers, useUserWorkspaceInfo } from '@/components/app/app.hooks';
 import HomePageSetting from '@/components/app/publish-manage/HomePageSetting';
@@ -171,29 +171,6 @@ export function PublishManage({ onClose }: { onClose?: () => void }) {
     [loadPublishPages, t, unpublish]
   );
 
-  const { getSubscriptions } = useAppHandlers();
-  const [activeSubscription, setActiveSubscription] = React.useState<SubscriptionPlan | null>(null);
-  const loadSubscription = useCallback(async () => {
-    try {
-      const subscriptions = await getSubscriptions?.();
-
-      if (!subscriptions || subscriptions.length === 0) {
-        setActiveSubscription(SubscriptionPlan.Free);
-        return;
-      }
-
-      const subscription = subscriptions[0];
-
-      setActiveSubscription(subscription?.plan || SubscriptionPlan.Free);
-    } catch (e) {
-      console.error(e);
-    }
-  }, [getSubscriptions]);
-
-  useEffect(() => {
-    void loadSubscription();
-  }, [loadSubscription]);
-
   useEffect(() => {
     void loadPublishNamespace();
   }, [loadPublishNamespace]);
@@ -244,7 +221,6 @@ export function PublishManage({ onClose }: { onClose?: () => void }) {
         </div>
         <div className={'flex flex-1 items-center justify-between'}>
           <HomePageSetting
-            activePlan={activeSubscription}
             isOwner={isOwner}
             homePage={homePage}
             publishViews={publishViews}
@@ -252,18 +228,12 @@ export function PublishManage({ onClose }: { onClose?: () => void }) {
             onUpdateHomePage={handleUpdateHomePage}
           />
           <Tooltip
-            title={
-              isOwner
-                ? activeSubscription === SubscriptionPlan.Free
-                  ? t('settings.sites.error.onlyProCanUpdateNamespace')
-                  : undefined
-                : t('settings.sites.error.onlyWorkspaceOwnerCanUpdateNamespace')
-            }
+            title={isOwner ? undefined : t('settings.sites.error.onlyWorkspaceOwnerCanUpdateNamespace')}
           >
             <IconButton
               size={'small'}
               onClick={(e) => {
-                if (!isOwner || activeSubscription === SubscriptionPlan.Free) {
+                if (!isOwner) {
                   return;
                 }
 

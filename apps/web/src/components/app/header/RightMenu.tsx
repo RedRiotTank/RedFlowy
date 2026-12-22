@@ -1,9 +1,8 @@
 import { Divider, Tooltip } from '@mui/material';
-import { useTranslation } from 'react-i18next';
+import { REDFLOWY_GITHUB_URL } from '@/constants/links';
 
 import { ReactComponent as Logo } from '@/assets/icons/logo.svg';
 import { useAppViewId } from '@/components/app/app.hooks';
-import { openOrDownload } from '@/utils/open_schema';
 
 import ShareButton from 'src/components/app/share/ShareButton';
 
@@ -11,7 +10,6 @@ import MoreActions from './MoreActions';
 import { Users } from './Users';
 
 function RightMenu() {
-  const { t } = useTranslation();
   const viewId = useAppViewId();
 
   return (
@@ -21,8 +19,12 @@ function RightMenu() {
       {viewId && <MoreActions viewId={viewId} />}
 
       <Divider orientation={'vertical'} className={'mx-2'} flexItem />
-      <Tooltip title={t('publish.downloadApp')}>
-        <button onClick={() => openOrDownload()}>
+      <Tooltip title={'RedFlowy on GitHub'}>
+        <button
+          type={'button'}
+          aria-label={'RedFlowy on GitHub'}
+          onClick={() => window.open(REDFLOWY_GITHUB_URL, '_blank', 'noopener,noreferrer')}
+        >
           <Logo className={'h-6 w-6'} />
         </button>
       </Tooltip>

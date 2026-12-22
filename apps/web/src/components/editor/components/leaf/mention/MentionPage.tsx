@@ -44,14 +44,14 @@ function MentionPage({
   useEffect(() => {
     void (async () => {
       if (loadViewMeta) {
-        setNoAccess(false);
         try {
           const meta = await loadViewMeta(pageId);
 
+          setNoAccess(false);
           setMeta(meta);
         } catch (e) {
-          setNoAccess(true);
           if (e && (e as View).name) {
+            setNoAccess(true);
             setMeta(e as View);
           }
         }
@@ -64,6 +64,7 @@ function MentionPage({
       const view = findView(outline, pageId);
 
       if (view) {
+        setNoAccess(false);
         setMeta(view);
       }
     };

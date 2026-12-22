@@ -9,6 +9,7 @@ import { ThemeModeContext } from '@/components/main/useAppThemeMode';
 import { notify } from '@/components/_shared/notify';
 import { Popover } from '@/components/_shared/popover';
 import { copyTextToClipboard } from '@/utils/copy';
+import { REDFLOWY_GITHUB_URL } from '@/constants/links';
 import { Button, Divider, Portal, Tooltip } from '@mui/material';
 import Box from '@mui/material/Box';
 import { PopoverProps } from '@mui/material/Popover';
@@ -61,7 +62,7 @@ export default function Help() {
             <Button
               component={'a'}
               target='_blank'
-              href={'https://www.appflowy.com/what-is-new'}
+              href={REDFLOWY_GITHUB_URL + '/releases'}
               className={'justify-start'}
               color={'inherit'}
               startIcon={<WhatsNewIcon />}
@@ -71,7 +72,7 @@ export default function Help() {
             </Button>
             <Button
               component={'a'}
-              href={'https://appflowy.com/guide/getting-started-with-appflowy'}
+              href={REDFLOWY_GITHUB_URL + '#readme'}
               className={'justify-start'}
               target='_blank'
               color={'inherit'}
@@ -82,7 +83,7 @@ export default function Help() {
             </Button>
             <Button
               component={'a'}
-              href={'https://discord.gg/9Q2xaN37tV'}
+              href={REDFLOWY_GITHUB_URL + '/issues'}
               className={'justify-start'}
               target='_blank'
               color={'inherit'}
@@ -112,7 +113,7 @@ export default function Help() {
             <Button
               component={'a'}
               target='_blank'
-              href={'https://github.com/AppFlowy-IO/AppFlowy-Web/issues/new/choose'}
+              href={REDFLOWY_GITHUB_URL + '/issues/new/choose'}
               className={'justify-start'}
               color={'inherit'}
               startIcon={<FeedbackIcon />}
@@ -124,36 +125,14 @@ export default function Help() {
             <Divider />
             <Button
               size={'small'}
-              target='_blank'
               component={'a'}
-              href={'https://forum.appflowy.io/'}
+              target='_blank'
+              href={REDFLOWY_GITHUB_URL}
               className={'justify-start text-text-secondary'}
               color={'inherit'}
               variant={'text'}
             >
-              Community Forum
-            </Button>
-            <Button
-              size={'small'}
-              component={'a'}
-              target='_blank'
-              href={'https://x.com/appflowy'}
-              className={'justify-start text-text-secondary'}
-              color={'inherit'}
-              variant={'text'}
-            >
-              Twitter - @appflowy
-            </Button>
-            <Button
-              size={'small'}
-              component={'a'}
-              target='_blank'
-              href={'https://www.reddit.com/r/AppFlowy/'}
-              className={'justify-start text-text-secondary'}
-              color={'inherit'}
-              variant={'text'}
-            >
-              Reddit - r/appflowy
+              RedFlowy on GitHub
             </Button>
           </div>
         </Popover>

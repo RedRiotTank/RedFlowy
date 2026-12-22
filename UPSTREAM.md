@@ -196,6 +196,40 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
      handles between columns that persist the column `ratio` values in the
      collaborative Yjs document (shared and synced in real time).
 
+10. **RedFlowy branding, profile pictures and collaboration polish (2026-12-22).**
+   - Rewrote the workspace template Getting Started document and guide
+     subpages (`services/server/libs/workspace-template/assets/`) in English for
+     RedFlowy: removed AppFlowy social/download links (Twitter, Reddit, legacy
+     GitHub/community URLs), linked the RedFlowy GitHub repository and the
+     upstream AppFlowy repository, and documented RedFlowy's fork relationship,
+     goals, self-hosting, collaboration, columns and page-width features.
+   - Removed the "Upgrade to Pro Plan" and "Get AI Max" options from the
+     workspace menu (`Workspaces.tsx`) and removed the Pro upsell button and
+     subscription gating from publishing settings/homepage management;
+     simplified the access-request approval page to remove the paid-plan
+     upgrade modal and legacy support address.
+   - Kept the RedFlowy favicon present after login: `ViewHelmet` no longer
+     removes the favicon link, always falls back to the RedFlowy icon, and page
+     titles use `| RedFlowy`; `index.html` declares the favicon as `image/x-icon`.
+   - Pointed the top-right RedFlowy logo buttons (app, published page and mobile
+     headers) to <https://github.com/RedRiotTank/RedFlowy> instead of the
+     AppFlowy download flow, and replaced remaining AppFlowy links in the help
+     menu and 404 page.
+   - Added profile picture support: users can click their own avatar in the
+     top-right presence bar and choose **Change profile picture** /
+     **Remove profile picture**; the web client uploads via the existing
+     `/api/user/asset/image` endpoint, stores the URL in the user's
+     `metadata.icon_url`, and refreshes the local user cache. The legacy user
+     image asset route was made readable without an auth header so avatars can
+     render in `<img>` elements. Presence avatars and remote cursors now show
+     the user's circular profile picture with initials as fallback instead of a
+     text name label.
+   - Fixed guest collaborators not seeing the owner's cursor: the legacy
+     WebSocket v2 workspace actor now caches the latest awareness update per
+     object/sender and replays it to newly joined sessions, so late-joining
+     guests immediately see existing remote cursors; cached entries are removed
+     when their session leaves.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

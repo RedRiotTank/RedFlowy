@@ -12,23 +12,56 @@
       "group_settings": [],
       "sorts": [],
       "row_orders": [
-        { "id": "ea5da1fc-cb8f-4fd0-bef1-fb5627a9cc71", "height": 60 },
-        { "id": "3e7fdb49-6ed2-4e99-b4dd-b90c8290771f", "height": 60 },
-        { "id": "380ee34e-8be7-43ff-ac37-27a2f705c6e9", "height": 60 },
-        { "id": "fffc8261-d736-4408-acaa-ead7164b5bc0", "height": 60 },
-        { "id": "207f0ae1-61ee-4b3c-9745-dcbb1530a619", "height": 60 }
+        {
+          "id": "ea5da1fc-cb8f-4fd0-bef1-fb5627a9cc71",
+          "height": 60
+        },
+        {
+          "id": "3e7fdb49-6ed2-4e99-b4dd-b90c8290771f",
+          "height": 60
+        },
+        {
+          "id": "380ee34e-8be7-43ff-ac37-27a2f705c6e9",
+          "height": 60
+        },
+        {
+          "id": "fffc8261-d736-4408-acaa-ead7164b5bc0",
+          "height": 60
+        },
+        {
+          "id": "207f0ae1-61ee-4b3c-9745-dcbb1530a619",
+          "height": 60
+        }
       ],
       "field_orders": [
-        { "id": "phVRgL" },
-        { "id": "SqwRg1" },
-        { "id": "wdX8DG" },
-        { "id": "KinVda" },
-        { "id": "3AE6iK" }
+        {
+          "id": "phVRgL"
+        },
+        {
+          "id": "SqwRg1"
+        },
+        {
+          "id": "wdX8DG"
+        },
+        {
+          "id": "KinVda"
+        },
+        {
+          "id": "3AE6iK"
+        }
       ],
       "field_settings": {
-        "wdX8DG": { "wrap": true, "visibility": 0, "width": 218 },
-        "KinVda": { "visibility": 0 },
-        "3AE6iK": { "visibility": 0 }
+        "wdX8DG": {
+          "wrap": true,
+          "visibility": 0,
+          "width": 218
+        },
+        "KinVda": {
+          "visibility": 0
+        },
+        "3AE6iK": {
+          "visibility": 0
+        }
       },
       "created_at": 0,
       "modified_at": 1723799193
@@ -39,16 +72,31 @@
       "name": "Untitled",
       "layout": 0,
       "layout_settings": {
-        "1": { "collapse_hidden_groups": true, "hide_ungrouped_column": true }
+        "1": {
+          "collapse_hidden_groups": true,
+          "hide_ungrouped_column": true
+        }
       },
       "filters": [],
       "group_settings": [
         {
           "groups": [
-            { "id": "SqwRg1", "visible": true },
-            { "visible": true, "id": "CEZD" },
-            { "id": "TznH", "visible": true },
-            { "visible": true, "id": "__n6" }
+            {
+              "id": "SqwRg1",
+              "visible": true
+            },
+            {
+              "visible": true,
+              "id": "CEZD"
+            },
+            {
+              "id": "TznH",
+              "visible": true
+            },
+            {
+              "visible": true,
+              "id": "__n6"
+            }
           ],
           "ty": 3,
           "id": "g:gJ9y65",
@@ -58,25 +106,68 @@
       ],
       "sorts": [],
       "row_orders": [
-        { "id": "ea5da1fc-cb8f-4fd0-bef1-fb5627a9cc71", "height": 60 },
-        { "id": "3e7fdb49-6ed2-4e99-b4dd-b90c8290771f", "height": 60 },
-        { "id": "380ee34e-8be7-43ff-ac37-27a2f705c6e9", "height": 60 },
-        { "id": "fffc8261-d736-4408-acaa-ead7164b5bc0", "height": 60 },
-        { "id": "207f0ae1-61ee-4b3c-9745-dcbb1530a619", "height": 60 }
+        {
+          "id": "ea5da1fc-cb8f-4fd0-bef1-fb5627a9cc71",
+          "height": 60
+        },
+        {
+          "id": "3e7fdb49-6ed2-4e99-b4dd-b90c8290771f",
+          "height": 60
+        },
+        {
+          "id": "380ee34e-8be7-43ff-ac37-27a2f705c6e9",
+          "height": 60
+        },
+        {
+          "id": "fffc8261-d736-4408-acaa-ead7164b5bc0",
+          "height": 60
+        },
+        {
+          "id": "207f0ae1-61ee-4b3c-9745-dcbb1530a619",
+          "height": 60
+        }
       ],
       "field_orders": [
-        { "id": "phVRgL" },
-        { "id": "SqwRg1" },
-        { "id": "wdX8DG" },
-        { "id": "KinVda" },
-        { "id": "3AE6iK" }
+        {
+          "id": "phVRgL"
+        },
+        {
+          "id": "SqwRg1"
+        },
+        {
+          "id": "wdX8DG"
+        },
+        {
+          "id": "KinVda"
+        },
+        {
+          "id": "3AE6iK"
+        }
       ],
       "field_settings": {
-        "3AE6iK": { "visibility": 2, "width": 150, "wrap": true },
-        "SqwRg1": { "visibility": 1, "width": 150, "wrap": true },
-        "wdX8DG": { "width": 150, "wrap": true, "visibility": 2 },
-        "phVRgL": { "width": 150, "visibility": 0, "wrap": true },
-        "KinVda": { "visibility": 1 }
+        "3AE6iK": {
+          "visibility": 2,
+          "width": 150,
+          "wrap": true
+        },
+        "SqwRg1": {
+          "visibility": 1,
+          "width": 150,
+          "wrap": true
+        },
+        "wdX8DG": {
+          "width": 150,
+          "wrap": true,
+          "visibility": 2
+        },
+        "phVRgL": {
+          "width": 150,
+          "visibility": 0,
+          "wrap": true
+        },
+        "KinVda": {
+          "visibility": 1
+        }
       },
       "created_at": 1723792464,
       "modified_at": 1723799193
@@ -87,7 +178,11 @@
       "id": "phVRgL",
       "name": "Description",
       "field_type": 0,
-      "type_options": { "0": { "data": "" } },
+      "type_options": {
+        "0": {
+          "data": ""
+        }
+      },
       "is_primary": true
     },
     {
@@ -120,7 +215,12 @@
       "id": "KinVda",
       "name": "Tasks",
       "field_type": 7,
-      "type_options": { "7": {}, "0": { "data": "" } },
+      "type_options": {
+        "7": {},
+        "0": {
+          "data": ""
+        }
+      },
       "is_primary": false
     },
     {
@@ -154,9 +254,12 @@
           "field_type": 0,
           "last_modified": 1723792576,
           "created_at": 1723792501,
-          "data": "Follow us on Twitter @appflowy"
+          "data": "Star RedFlowy on GitHub: github.com/RedRiotTank/RedFlowy"
         },
-        "SqwRg1": { "field_type": 3, "data": "CEZD" },
+        "SqwRg1": {
+          "field_type": 3,
+          "data": "CEZD"
+        },
         "wdX8DG": {
           "field_type": 4,
           "last_modified": 1723792957,
@@ -175,7 +278,7 @@
       "cells": {
         "phVRgL": {
           "field_type": 0,
-          "data": "Try out AI Chat 💬",
+          "data": "Collaborate with your team in real time",
           "last_modified": 1723792781,
           "created_at": 1723792584
         },
@@ -191,11 +294,14 @@
           "data": "5QDY,Tt-J,g2Uq",
           "last_modified": 1723793006
         },
-        "SqwRg1": { "field_type": 3, "data": "CEZD" },
+        "SqwRg1": {
+          "field_type": 3,
+          "data": "CEZD"
+        },
         "1li9Eo": {
           "last_modified": 1723793216,
           "field_type": 12,
-          "data": "Essayez le Chatbot Intelligence Artificielle 💬,À faire,Q&A,GPT-4o,Claude 3,Créer un chatbot ,Demander une question sur vos pages",
+          "data": "Collaborate with your team in real time,À faire,Q&A,GPT-4o,Claude 3,Créer un chatbot ,Demander une question sur vos pages",
           "created_at": 1723793216
         }
       },
@@ -214,7 +320,10 @@
           "field_type": 4,
           "last_modified": 1723793037
         },
-        "SqwRg1": { "data": "CEZD", "field_type": 3 },
+        "SqwRg1": {
+          "data": "CEZD",
+          "field_type": 3
+        },
         "phVRgL": {
           "field_type": 0,
           "created_at": 1723792611,
@@ -243,7 +352,10 @@
           "last_modified": 1723793058,
           "data": "GOQj,Bpyg"
         },
-        "SqwRg1": { "data": "TznH", "field_type": 3 }
+        "SqwRg1": {
+          "data": "TznH",
+          "field_type": 3
+        }
       },
       "height": 60,
       "visibility": true,
@@ -268,7 +380,7 @@
         },
         "phVRgL": {
           "field_type": 0,
-          "data": "Create an RedFlowy Cloud account"
+          "data": "Self-host RedFlowy with Docker Compose"
         }
       },
       "height": 60,

@@ -14,6 +14,7 @@ export interface AwarenessSelection {
 export interface AwarenessUser {
   uid: number;
   name: string;
+  avatar?: string;
   timestamp: number;
   device_id: string;
   color: string;
@@ -41,6 +42,7 @@ export interface Cursor {
   uid: number;
   deviceId: string;
   name: string;
+  avatar?: string;
   cursorColor: string;
   selectionColor: string;
   selection: AwarenessSelection;

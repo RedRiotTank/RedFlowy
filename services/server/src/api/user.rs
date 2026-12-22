@@ -119,7 +119,6 @@ struct UploadUserImageAssetForm {
 }
 
 async fn get_user_image_asset_handler(
-  _user_uuid: UserUuid,
   path: web::Path<(Uuid, String)>,
   state: Data<AppState>,
 ) -> Result<HttpResponse> {

@@ -3,7 +3,354 @@
   "children": [
     {
       "type": "heading",
-      "data": { "level": 2, "delta": [{ "insert": "Welcome to RedFlowy" }] }
+      "data": {
+        "level": 2,
+        "delta": [
+          {
+            "insert": "Welcome to RedFlowy"
+          }
+        ]
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "delta": [
+          {
+            "insert": "RedFlowy is an open-source, self-hosted collaborative workspace for projects, wikis, notes, and teams. It is a community-maintained fork of "
+          },
+          {
+            "insert": "AppFlowy",
+            "attributes": {
+              "href": "https://github.com/AppFlowy-IO/AppFlowy"
+            }
+          },
+          {
+            "insert": ", created to make self-hosting simple and collaboration available to everyone."
+          }
+        ]
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "delta": [
+          {
+            "insert": "RedFlowy keeps the best parts of AppFlowy - a flexible block editor, documents, databases, templates, and local-first speed - and adds a complete self-hosted server with a web client, unlimited workspace members, guest links that do not require an account, page-level sharing, resizable columns, and custom page widths."
+          }
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "data": {
+        "bgColor": "0x0",
+        "icon": "📌",
+        "delta": [
+          {
+            "insert": "RedFlowy is not affiliated with, sponsored by, or endorsed by AppFlowy Pte. Ltd. AppFlowy is a trademark of its respective owner and is referenced here only to credit the original open-source project."
+          }
+        ]
+      }
+    },
+    {
+      "type": "heading",
+      "data": {
+        "level": 3,
+        "delta": [
+          {
+            "insert": "Our goals"
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Self-host for free: ",
+            "attributes": {
+              "bold": true
+            }
+          },
+          {
+            "insert": "run RedFlowy on your own server with Docker Compose, Postgres, Redis, MinIO, and GoTrue, without a proprietary cloud service."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Collaborate with anyone: ",
+            "attributes": {
+              "bold": true
+            }
+          },
+          {
+            "insert": "invite unlimited members to a workspace, share invite links, and let guests view or edit without creating an account."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Share safely: ",
+            "attributes": {
+              "bold": true
+            }
+          },
+          {
+            "insert": "make pages private, decide who can view or edit each page, and revoke access or share links at any time."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Keep it open: ",
+            "attributes": {
+              "bold": true
+            }
+          },
+          {
+            "insert": "distribute RedFlowy under the GNU AGPL-3.0 license while preserving upstream copyright notices and provenance."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Build a better editor: ",
+            "attributes": {
+              "bold": true
+            }
+          },
+          {
+            "insert": "combine the power of AppFlowy with practical features like 2-4 column layouts, draggable column resizing, custom page widths, and profile pictures."
+          }
+        ]
+      }
+    },
+    {
+      "type": "heading",
+      "data": {
+        "level": 3,
+        "delta": [
+          {
+            "insert": "Project links"
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "RedFlowy GitHub repository",
+            "attributes": {
+              "href": "https://github.com/RedRiotTank/RedFlowy",
+              "bold": true
+            }
+          },
+          {
+            "insert": " - source code, releases, issues, and discussions."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "AppFlowy upstream project",
+            "attributes": {
+              "href": "https://github.com/AppFlowy-IO/AppFlowy",
+              "bold": true
+            }
+          },
+          {
+            "insert": " - the open-source project RedFlowy is forked from."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Live RedFlowy demo",
+            "attributes": {
+              "href": "https://demo.redflowy.redriottank.com",
+              "bold": true
+            }
+          },
+          {
+            "insert": " - try the web client and self-hosted server."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Self-hosting guide",
+            "attributes": {
+              "href": "https://github.com/RedRiotTank/RedFlowy/blob/main/deploy/README.md",
+              "bold": true
+            }
+          },
+          {
+            "insert": " - build and deploy the RedFlowy stack on your own server."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "GNU AGPL-3.0 license",
+            "attributes": {
+              "href": "https://github.com/RedRiotTank/RedFlowy/blob/main/LICENSE",
+              "bold": true
+            }
+          },
+          {
+            "insert": " - the license that governs RedFlowy."
+          }
+        ]
+      }
+    },
+    {
+      "type": "heading",
+      "data": {
+        "level": 3,
+        "delta": [
+          {
+            "insert": "What you can do in RedFlowy"
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Write documents and organize pages into spaces and shared workspaces."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Open Share & invite members from the workspace menu to invite account members by email or invite link."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Create guest links for a workspace or page with view-only or edit access; guests do not need to register."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Make a page private and share it with specific people or with a link."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Type / in a page to insert 2, 3, or 4 columns. Use Move left or Move right in a block's menu to arrange blocks side by side, and drag the divider between columns to resize them."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Change a page's width from the page menu (...) under Page width: Default, Full width, or Custom (from 360 to 2400 pixels)."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Click your avatar in the top-right corner to upload or remove your profile picture. Other collaborators see it on your cursors and in the presence bar."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bulleted_list",
+      "data": {
+        "delta": [
+          {
+            "insert": "Create databases, boards, calendars, templates, quick notes, and more."
+          }
+        ]
+      }
+    },
+    {
+      "type": "heading",
+      "data": {
+        "level": 3,
+        "delta": [
+          {
+            "insert": "Explore this workspace"
+          }
+        ]
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "delta": [
+          {
+            "insert": "The General space contains a few example pages to help you learn RedFlowy:"
+          }
+        ]
+      }
     },
     {
       "type": "heading",
@@ -14,8 +361,8 @@
             "insert": "$",
             "attributes": {
               "mention": {
-                "page_id": "<desktop_guide_id>",
-                "type": "page"
+                "type": "page",
+                "page_id": "<desktop_guide_id>"
               },
               "bold": true
             }
@@ -24,24 +371,13 @@
       }
     },
     {
-      "type": "toggle_list",
-      "children": [
-        {
-          "type": "paragraph",
-          "data": {
-            "delta": [
-              { "insert": " " },
-              {
-                "insert": "link",
-                "attributes": { "href": "https://appflowy.io/download" }
-              }
-            ]
-          }
-        }
-      ],
+      "type": "paragraph",
       "data": {
-        "collapsed": true,
-        "delta": [{ "insert": "Download for macOS, Windows, and Linux" }]
+        "delta": [
+          {
+            "insert": "Learn RedFlowy Desktop basics, keyboard shortcuts, Markdown, and how to organize spaces."
+          }
+        ]
       }
     },
     {
@@ -58,6 +394,16 @@
               },
               "bold": true
             }
+          }
+        ]
+      }
+    },
+    {
+      "type": "paragraph",
+      "data": {
+        "delta": [
+          {
+            "insert": "A quick tour of editing, styling, databases, and page management on mobile."
           }
         ]
       }
@@ -81,6 +427,16 @@
       }
     },
     {
+      "type": "paragraph",
+      "data": {
+        "delta": [
+          {
+            "insert": "Discover RedFlowy in your browser: collaboration, guest links, columns, page width, and quick notes."
+          }
+        ]
+      }
+    },
+    {
       "type": "heading",
       "data": {
         "level": 4,
@@ -88,82 +444,66 @@
           {
             "insert": "$",
             "attributes": {
-              "bold": true,
               "mention": {
-                "page_id": "<todos_id>",
-                "type": "page"
-              }
+                "type": "page",
+                "page_id": "<todos_id>"
+              },
+              "bold": true
             }
-          },
-          { "insert": "quick start", "attributes": { "code": true } }
-        ]
-      }
-    },
-    { "type": "paragraph", "data": { "delta": [] } },
-    {
-      "type": "callout",
-      "data": {
-        "bgColor": "0x0",
-        "icon": "",
-        "delta": [
-          { "insert": "Ask AI", "attributes": { "bold": true } },
-          {
-            "insert": " powered by advanced AI models: chat, search, write, and much more ✨"
           }
         ]
       }
     },
-    { "type": "divider" },
     {
       "type": "paragraph",
       "data": {
         "delta": [
           {
-            "insert": "❤️Love RedFlowy and open source? Follow our latest product updates:"
+            "insert": "A sample board you can use to try out RedFlowy databases and task tracking."
           }
         ]
       }
     },
     {
-      "type": "todo_list",
-      "data": {
-        "checked": false,
-        "delta": [
-          {
-            "insert": "Twitter",
-            "attributes": { "href": "https://twitter.com/appflowy" }
-          },
-          { "insert": ": @appflowy" }
-        ]
-      }
+      "type": "divider"
     },
     {
-      "type": "todo_list",
+      "type": "paragraph",
       "data": {
-        "checked": false,
         "delta": [
           {
-            "insert": "Reddit",
-            "attributes": { "href": "https://www.reddit.com/r/RedFlowy/" }
+            "insert": "Questions, ideas, or bug reports? Visit the "
           },
-          { "insert": ": r/appflowy" }
-        ]
-      }
-    },
-    {
-      "type": "todo_list",
-      "data": {
-        "checked": false,
-        "delta": [
           {
-            "insert": "Github",
+            "insert": "RedFlowy GitHub repository",
             "attributes": {
-              "href": "https://github.com/RedFlowy-IO/RedFlowy"
+              "href": "https://github.com/RedRiotTank/RedFlowy"
             }
+          },
+          {
+            "insert": " to open an issue, start a discussion, or contribute a pull request."
           }
         ]
       }
     },
-    { "type": "paragraph", "data": { "delta": [] } }
+    {
+      "type": "paragraph",
+      "data": {
+        "delta": [
+          {
+            "insert": "With thanks to the AppFlowy contributors and community whose open-source work made RedFlowy possible. "
+          },
+          {
+            "insert": "View AppFlowy on GitHub",
+            "attributes": {
+              "href": "https://github.com/AppFlowy-IO/AppFlowy"
+            }
+          },
+          {
+            "insert": "."
+          }
+        ]
+      }
+    }
   ]
 }

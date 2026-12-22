@@ -1,45 +1,38 @@
-import { HTMLAttributes, useCallback, useEffect, useMemo, useState } from 'react';
+import { HTMLAttributes, useCallback, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { ERROR_CODE } from '@/application/constants';
-import {
-  GetRequestAccessInfoResponse,
-  RequestAccessInfoStatus,
-  SubscriptionInterval,
-  SubscriptionPlan,
-} from '@/application/types';
+import { GetRequestAccessInfoResponse, RequestAccessInfoStatus } from '@/application/types';
 import { ReactComponent as SuccessLogo } from '@/assets/icons/success_logo.svg';
-import { ReactComponent as WarningIcon } from '@/assets/icons/warning.svg';
 import { useService } from '@/components/main/app.hooks';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ErrorPage } from '@/components/_shared/landing-page/ErrorPage';
+import { InvalidLink } from '@/components/_shared/landing-page/InvalidLink';
 import LandingPage from '@/components/_shared/landing-page/LandingPage';
 import { NotInvitationAccount } from '@/components/_shared/landing-page/NotInvitationAccount';
-import { NormalModal } from '@/components/_shared/modal';
 import { cn } from '@/lib/utils';
 
-const WorkspaceMemberLimitExceededCode = 1027;
 const REPEAT_REQUEST_CODE = 1043;
 
 function ApproveRequestPage() {
   const [searchParams] = useSearchParams();
 
   const [requestInfo, setRequestInfo] = useState<GetRequestAccessInfoResponse | null>(null);
-  const [currentPlans, setCurrentPlans] = useState<SubscriptionPlan[]>([]);
-  const isPro = useMemo(() => currentPlans.includes(SubscriptionPlan.Pro), [currentPlans]);
   const requestId = searchParams.get('request_id');
   const service = useService();
   const { t } = useTranslation();
-  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
-  const [alreadyProModalOpen, setAlreadyProModalOpen] = useState(false);
   const [hasSend, setHasSend] = useState(false);
   const [isError, setIsError] = useState(false);
+  const [isInvalid, setIsInvalid] = useState(false);
   const [notInvitee, setNotInvitee] = useState(false);
 
   const loadRequestInfo = useCallback(async () => {
-    if (!service || !requestId) return;
+    if (!service || !requestId) {
+      setIsError(true);
+      return;
+    }
     try {
       const requestInfo = await service.getRequestAccessInfo(requestId);
 
@@ -47,16 +40,8 @@ function ApproveRequestPage() {
 
       if (requestInfo.status === RequestAccessInfoStatus.Accepted) {
         setHasSend(true);
-        return;
       }
-
-      const plans = await service.getActiveSubscription(requestInfo.workspace.id);
-
-      setCurrentPlans(plans);
-      if (plans.length === 0 && requestInfo.workspace.memberCount > 1) {
-        setUpgradeModalOpen(true);
-      }
-      // eslint-disable-next-line
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
       if (e.code === ERROR_CODE.NOT_INVITEE_OF_INVITATION || e.code === ERROR_CODE.NOT_HAS_PERMISSION) {
         setNotInvitee(true);
@@ -64,7 +49,7 @@ function ApproveRequestPage() {
       }
 
       if (e.code === ERROR_CODE.INVALID_LINK) {
-        setIsError(true);
+        setIsInvalid(true);
         return;
       }
 
@@ -77,46 +62,23 @@ function ApproveRequestPage() {
     try {
       await service.approveRequestAccess(requestId);
       toast.success(t('approveAccess.approveSuccess'));
-
-      void loadRequestInfo();
       setHasSend(true);
-      // eslint-disable-next-line
+      void loadRequestInfo();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (e: any) {
-      if (e.code === WorkspaceMemberLimitExceededCode) {
-        setUpgradeModalOpen(true);
-      }
-
       if (e.code === REPEAT_REQUEST_CODE) {
         toast.error(t('approveAccess.repeatApproveError'));
         return;
       }
 
-      setIsError(true);
+      if (e.code === ERROR_CODE.INVALID_LINK) {
+        setIsInvalid(true);
+        return;
+      }
+
+      toast.error(e?.message || 'Could not approve the request');
     }
   }, [requestId, service, t, loadRequestInfo]);
-
-  const handleUpgrade = useCallback(async () => {
-    if (!service || !requestInfo) return;
-    const workspaceId = requestInfo.workspace.id;
-
-    if (!workspaceId) return;
-
-    if (isPro) {
-      setAlreadyProModalOpen(true);
-      return;
-    }
-
-    const plan = SubscriptionPlan.Pro;
-
-    try {
-      const link = await service.getSubscriptionLink(workspaceId, plan, SubscriptionInterval.Month);
-
-      window.open(link, '_blank');
-      // eslint-disable-next-line
-    } catch (e: any) {
-      toast.error(e.message);
-    }
-  }, [requestInfo, service, isPro]);
 
   useEffect(() => {
     void loadRequestInfo();
@@ -133,6 +95,10 @@ function ApproveRequestPage() {
     },
     [requestInfo]
   );
+
+  if (isInvalid) {
+    return <InvalidLink />;
+  }
 
   if (isError) {
     return <ErrorPage onRetry={loadRequestInfo} />;
@@ -171,84 +137,33 @@ function ApproveRequestPage() {
   }
 
   return (
-    <>
-      <LandingPage
-        Logo={AvatarLogo}
-        workspace={requestInfo?.workspace}
-        title={
-          <div className='font-normal'>
-            <Trans
-              i18nKey={'landingPage.approve.requestedAsMember'}
-              components={{
-                user: (
-                  <span className='font-bold text-text-primary'>
-                    {requestInfo?.requester?.name || requestInfo?.requester?.email}
-                  </span>
-                ),
-                workspace: <span className='font-bold text-text-primary'>{`\n${requestInfo?.workspace.name}`}</span>,
-              }}
-            />
-          </div>
-        }
-        primaryAction={{
-          onClick: handleApprove,
-          label: t('landingPage.approve.requestApprove'),
-        }}
-        secondaryAction={{
-          onClick: () => window.open('/app', '_self'),
-          label: t('landingPage.backToHome'),
-        }}
-      />
-
-      <NormalModal
-        keepMounted={false}
-        title={<div className={'text-left font-semibold'}>{t('upgradePlanModal.title')}</div>}
-        okText={t('upgradePlanModal.actionButton')}
-        cancelText={t('upgradePlanModal.laterButton')}
-        open={upgradeModalOpen}
-        onClose={() => setUpgradeModalOpen(false)}
-        onOk={handleUpgrade}
-      >
-        <div className='py-3'>
-          <p className='text-base text-text-secondary'>
-            {t('upgradePlanModal.message', {
-              name: requestInfo?.workspace.name,
-            })}
-          </p>
+    <LandingPage
+      Logo={AvatarLogo}
+      workspace={requestInfo?.workspace}
+      title={
+        <div className='font-normal'>
+          <Trans
+            i18nKey={'landingPage.approve.requestedAsMember'}
+            components={{
+              user: (
+                <span className='font-bold text-text-primary'>
+                  {requestInfo?.requester?.name || requestInfo?.requester?.email}
+                </span>
+              ),
+              workspace: <span className='font-bold text-text-primary'>{`\n${requestInfo?.workspace.name}`}</span>,
+            }}
+          />
         </div>
-      </NormalModal>
-
-      <NormalModal
-        onOk={() => setAlreadyProModalOpen(false)}
-        keepMounted={false}
-        title={
-          <div className={'flex items-center gap-2 text-left font-semibold'}>
-            <WarningIcon className={'h-6 w-6 text-function-info'} />
-            {t('approveAccess.alreadyProTitle')}
-          </div>
-        }
-        open={alreadyProModalOpen}
-        onClose={() => setAlreadyProModalOpen(false)}
-      >
-        <div className={'flex flex-col'}>
-          <span>
-            <Trans
-              i18nKey={'approveAccess.alreadyProMessage'}
-              components={{
-                email: (
-                  <span
-                    onClick={() => window.open(`mailto:support@appflowy.io`, '_blank')}
-                    className={'cursor-pointer text-text-action underline'}
-                  >
-                    support@appflowy.io
-                  </span>
-                ),
-              }}
-            />
-          </span>
-        </div>
-      </NormalModal>
-    </>
+      }
+      primaryAction={{
+        onClick: handleApprove,
+        label: t('landingPage.approve.requestApprove'),
+      }}
+      secondaryAction={{
+        onClick: () => window.open('/app', '_self'),
+        label: t('landingPage.backToHome'),
+      }}
+    />
   );
 }
 

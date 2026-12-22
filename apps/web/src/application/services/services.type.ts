@@ -150,6 +150,8 @@ export interface AppService {
   getWorkspaces: () => Promise<Workspace[]>;
   getWorkspaceFolder: (workspaceId: string) => Promise<FolderView>;
   getCurrentUser: () => Promise<User>;
+  uploadUserAvatar: (file: File) => Promise<User>;
+  removeUserAvatar: () => Promise<User>;
   getUserWorkspaceInfo: () => Promise<UserWorkspaceInfo>;
   uploadTemplateAvatar: (file: File) => Promise<string>;
   getInvitation: (invitationId: string) => Promise<Invitation>;

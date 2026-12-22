@@ -47,7 +47,7 @@ export const Document = (props: DocumentProps) => {
     const userParams = {
       uid: Number(currentUser.uid),
       device_id: deviceId,
-      user_name: currentUser.name || 'Anonymous',
+      user_name: currentUser.name || currentUser.email || 'Anonymous',
       cursor_color: colors.cursor_color,
       selection_color: colors.selection_color,
       user_avatar: currentUser.avatar || '',
@@ -67,7 +67,7 @@ export const Document = (props: DocumentProps) => {
     // do nothing
   }, []);
 
-  const document = doc?.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.document);
+  const documentMap = doc?.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.document);
 
   const handleEnter = useCallback(
     (text: string) => {
@@ -104,17 +104,19 @@ export const Document = (props: DocumentProps) => {
     clearCursor();
   }, [clearCursor]);
 
+  const editorRef = useRef<YjsEditor | null>(null);
+
   const handleSyncCursor = useCallback(
     (editor: YjsEditor) => {
       // Set up cursor synchronization when editor is connected
       if (currentUser && service && awareness) {
         const deviceId = service.getDeviceId();
-        const colors = generateUserColors(currentUser.name || '');
+        const colors = generateUserColors(currentUser.name || currentUser.email || '');
 
         const userParams = {
           uid: Number(currentUser.uid),
           device_id: deviceId,
-          user_name: currentUser.name || 'Anonymous',
+          user_name: currentUser.name || currentUser.email || 'Anonymous',
           cursor_color: colors.cursor_color,
           selection_color: colors.selection_color,
           user_avatar: currentUser.avatar || '',
@@ -128,6 +130,7 @@ export const Document = (props: DocumentProps) => {
 
   const handleEditorConnected = useCallback(
     (editor: YjsEditor) => {
+      editorRef.current = editor;
       // Set up cursor synchronization when editor is connected
       handleSyncCursor(editor);
       // Call original onEditorConnected if provided
@@ -138,7 +141,37 @@ export const Document = (props: DocumentProps) => {
     [handleSyncCursor, onEditorConnected]
   );
 
-  if (!document || !viewMeta.viewId) return null;
+  // Broadcast selection changes even when the document content does not change, and
+  // periodically refresh our awareness state so late-joining collaborators see our cursor.
+  useEffect(() => {
+    const syncCursor = () => {
+      const editor = editorRef.current;
+
+      if (!editor || !editor.selection) return;
+      try {
+        handleSyncCursor(editor);
+      } catch (e) {
+        // ignore invalid transient selections
+      }
+    };
+
+    syncCursor();
+    document.addEventListener('selectionchange', syncCursor);
+    const timer = window.setInterval(syncCursor, 2000);
+
+    return () => {
+      document.removeEventListener('selectionchange', syncCursor);
+      window.clearInterval(timer);
+    };
+  }, [handleSyncCursor]);
+
+  useEffect(() => {
+    return () => {
+      editorRef.current = null;
+    };
+  }, []);
+
+  if (!documentMap || !viewMeta.viewId) return null;
 
   const widthSetting = getDocumentWidthSetting(viewMeta.extra);
   const contentWidth = getDocumentContentWidth(widthSetting);

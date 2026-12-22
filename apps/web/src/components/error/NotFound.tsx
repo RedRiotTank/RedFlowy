@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ReactComponent as NoAccessLogo } from '@/assets/icons/no_access.svg';
 import LandingPage from '@/components/_shared/landing-page/LandingPage';
+import { REDFLOWY_GITHUB_URL } from '@/constants/links';
 
 const NotFound = () => {
   const { t } = useTranslation();
@@ -20,7 +21,7 @@ const NotFound = () => {
         </div>
       }
       primaryAction={{
-        onClick: () => window.open('https://appflowy.com/download', '_self'),
+        onClick: () => window.open(REDFLOWY_GITHUB_URL, '_blank', 'noopener,noreferrer'),
         label: t('publish.downloadApp'),
       }}
       secondaryAction={{

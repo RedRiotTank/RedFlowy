@@ -13,7 +13,7 @@ import { MobileDrawer } from '@/components/_shared/mobile-drawer';
 import MobileFolder from '@/components/_shared/mobile-topbar/MobileFolder';
 import PublishMobileFolder from '@/components/_shared/mobile-topbar/PublishMobileFolder';
 import MoreActionsContent from '@/components/_shared/more-actions/MoreActionsContent';
-import { openOrDownload } from '@/utils/open_schema';
+import { REDFLOWY_GITHUB_URL } from '@/constants/links';
 
 const PublishBreadcrumb = withPublishBreadcrumb(Breadcrumb);
 const AppBreadcrumb = withAppBreadcrumb(Breadcrumb);
@@ -71,7 +71,11 @@ function MobileTopBar({ variant }: { variant?: UIVariant }) {
 
       {variant === UIVariant.Publish ? <PublishBreadcrumb /> : <AppBreadcrumb />}
       <div className={'flex items-center gap-4'}>
-        <button onClick={() => openOrDownload()}>
+        <button
+          type={'button'}
+          aria-label={'RedFlowy on GitHub'}
+          onClick={() => window.open(REDFLOWY_GITHUB_URL, '_blank', 'noopener,noreferrer')}
+        >
           <Logo className={'h-5 w-5'} />
         </button>
         <MobileDrawer

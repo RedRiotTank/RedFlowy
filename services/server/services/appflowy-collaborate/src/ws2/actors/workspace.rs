@@ -35,6 +35,8 @@ pub struct Workspace {
   manager: Arc<CollabManager>,
   snapshot_scheduler: SnapshotScheduler,
   sessions_by_client_id: HashMap<ClientID, WorkspaceSessionHandle>,
+  /// Latest awareness update encoded per (object, sender) so late joiners can see existing cursors.
+  awareness_cache: HashMap<ObjectId, Vec<(CollabOrigin, Vec<u8>)>>,
   updates_handle: Option<SpawnHandle>,
   awareness_handle: Option<SpawnHandle>,
   snapshot_handle: Option<SpawnHandle>,
@@ -60,6 +62,7 @@ impl Workspace {
       snapshot_scheduler,
       last_message_id: Rid::default(),
       sessions_by_client_id: HashMap::new(),
+      awareness_cache: HashMap::new(),
       updates_handle: None,
       awareness_handle: None,
       snapshot_handle: None,
@@ -472,6 +475,14 @@ impl StreamHandler<(ObjectId, Arc<AwarenessStreamUpdate>)> for Workspace {
       self.workspace_id,
       object_id
     );
+    let encoded = msg.data.encode_v1();
+
+    // Keep the latest encoded awareness state per sender so that a session joining later
+    // immediately receives existing cursors (for example a guest joining an owner's page).
+    let cached = self.awareness_cache.entry(object_id).or_default();
+    cached.retain(|(sender, _)| sender != &msg.sender);
+    cached.push((msg.sender.clone(), encoded.clone()));
+
     for (session_id, sender) in self.sessions_by_client_id.iter() {
       if sender.collab_origin == msg.sender {
         continue; // skip the sender
@@ -481,7 +492,7 @@ impl StreamHandler<(ObjectId, Arc<AwarenessStreamUpdate>)> for Workspace {
         message: ServerMessage::AwarenessUpdate {
           object_id,
           collab_type: CollabType::Unknown,
-          awareness: msg.data.encode_v1().into(),
+          awareness: encoded.clone().into(),
         },
       });
     }
@@ -496,9 +507,10 @@ impl Handler<Join> for Workspace {
       let handle = WorkspaceSessionHandle::new(
         msg.uid,
         msg.workspace_id,
-        msg.collab_origin,
+        msg.collab_origin.clone(),
         msg.addr.clone(),
       );
+      let new_origin = msg.collab_origin.clone();
       self
         .sessions_by_client_id
         .insert(msg.session_id, handle.clone());
@@ -507,6 +519,23 @@ impl Handler<Join> for Workspace {
         msg.session_id,
         msg.workspace_id
       );
+
+      // Replay existing awareness updates so a newly joined session sees current cursors.
+      for (cached_object_id, updates) in self.awareness_cache.iter() {
+        for (origin, payload) in updates.iter() {
+          if origin == &new_origin {
+            continue;
+          }
+          msg.addr.do_send(WsOutput {
+            message: ServerMessage::AwarenessUpdate {
+              object_id: *cached_object_id,
+              collab_type: CollabType::Unknown,
+              awareness: payload.clone().into(),
+            },
+          });
+        }
+      }
+
       let store = self.manager.clone();
       let workspace_id = self.workspace_id;
       let session = msg.addr;
@@ -543,7 +572,13 @@ impl Handler<Leave> for Workspace {
 
   fn handle(&mut self, msg: Leave, ctx: &mut Self::Context) -> Self::Result {
     if msg.workspace_id == self.workspace_id {
-      self.sessions_by_client_id.remove(&msg.session_id);
+      if let Some(handle) = self.sessions_by_client_id.remove(&msg.session_id) {
+        let origin = handle.collab_origin;
+        for updates in self.awareness_cache.values_mut() {
+          updates.retain(|(sender, _)| sender != &origin);
+        }
+        self.awareness_cache.retain(|_, updates| !updates.is_empty());
+      }
       tracing::trace!(
         "detached session `{}` from workspace {}",
         msg.session_id,

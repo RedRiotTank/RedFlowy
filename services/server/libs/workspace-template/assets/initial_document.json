@@ -318,7 +318,7 @@
           },
           {
             "attributes": {
-              "href": "https://appflowy.gitbook.io/docs/essential-documentation/shortcuts"
+              "href": "https://github.com/RedRiotTank/RedFlowy"
             },
             "insert": "guide"
           }
@@ -334,7 +334,7 @@
           },
           {
             "attributes": {
-              "href": "https://appflowy.gitbook.io/docs/essential-documentation/markdown"
+              "href": "https://github.com/RedRiotTank/RedFlowy"
             },
             "insert": "reference"
           }
@@ -490,7 +490,7 @@
           },
           {
             "attributes": {
-              "href": "https://github.com/RedFlowy-IO/RedFlowy"
+              "href": "https://github.com/RedRiotTank/RedFlowy"
             },
             "insert": "GitHub"
           },
@@ -499,16 +499,16 @@
           },
           {
             "attributes": {
-              "href": "https://twitter.com/appflowy"
+              "href": "https://github.com/RedRiotTank/RedFlowy"
             },
-            "insert": "Twitter"
+            "insert": "RedFlowy community"
           },
           {
-            "insert": ": @appflowy\n"
+            "insert": ": RedRiotTank\n"
           },
           {
             "attributes": {
-              "href": "https://blog-appflowy.ghost.io/"
+              "href": "https://github.com/RedRiotTank/RedFlowy"
             },
             "insert": "Newsletter"
           },

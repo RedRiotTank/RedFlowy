@@ -7,7 +7,7 @@ import { handleMessage, initSync, SyncContext } from '@/application/services/js-
 import { Types } from '@/application/types';
 import { AppflowyWebSocketType } from '@/components/ws/useAppflowyWebSocket';
 import { BroadcastChannelType } from '@/components/ws/useBroadcastChannel';
-import { messages } from '@/proto/messages';
+import { collab, messages } from '@/proto/messages';
 
 export interface RegisterSyncContext {
   /**
@@ -42,7 +42,17 @@ export const useSync = (ws: AppflowyWebSocketType, bc: BroadcastChannelType): Sy
   const { sendMessage, lastMessage } = ws;
   const { postMessage, lastBroadcastMessage } = bc;
   const registeredContexts = useRef<Map<string, SyncContext>>(new Map());
+  const pendingAwarenessMessages = useRef<Map<string, collab.ICollabMessage[]>>(new Map());
   const [lastUpdatedCollab, setLastUpdatedCollab] = useState<UpdateCollabInfo | null>(null);
+
+  const bufferAwarenessMessage = useCallback((message: collab.ICollabMessage) => {
+    if (!message.awarenessUpdate || !message.objectId) return;
+    const pending = pendingAwarenessMessages.current.get(message.objectId) || [];
+
+    pending.push(message);
+    if (pending.length > 20) pending.shift();
+    pendingAwarenessMessages.current.set(message.objectId, pending);
+  }, []);
 
   useEffect(() => {
     const message = lastMessage?.collabMessage;
@@ -53,6 +63,8 @@ export const useSync = (ws: AppflowyWebSocketType, bc: BroadcastChannelType): Sy
 
       if (context) {
         handleMessage(context, message);
+      } else {
+        bufferAwarenessMessage(message);
       }
 
       const updateTimestamp = message.update?.messageId?.timestamp;
@@ -62,7 +74,7 @@ export const useSync = (ws: AppflowyWebSocketType, bc: BroadcastChannelType): Sy
 
       setLastUpdatedCollab({ objectId, publishedAt, collabType: message.collabType as Types });
     }
-  }, [lastMessage, registeredContexts, setLastUpdatedCollab]);
+  }, [lastMessage, registeredContexts, setLastUpdatedCollab, bufferAwarenessMessage]);
 
   useEffect(() => {
     const message = lastBroadcastMessage?.collabMessage;
@@ -73,6 +85,8 @@ export const useSync = (ws: AppflowyWebSocketType, bc: BroadcastChannelType): Sy
 
       if (context) {
         handleMessage(context, message);
+      } else {
+        bufferAwarenessMessage(message);
       }
 
       const updateTimestamp = message.update?.messageId?.timestamp;
@@ -82,7 +96,7 @@ export const useSync = (ws: AppflowyWebSocketType, bc: BroadcastChannelType): Sy
 
       setLastUpdatedCollab({ objectId, publishedAt, collabType: message.collabType as Types });
     }
-  }, [lastBroadcastMessage, registeredContexts, setLastUpdatedCollab]);
+  }, [lastBroadcastMessage, registeredContexts, setLastUpdatedCollab, bufferAwarenessMessage]);
 
   const registerSyncContext = useCallback(
     (context: RegisterSyncContext): SyncContext => {
@@ -114,6 +128,21 @@ export const useSync = (ws: AppflowyWebSocketType, bc: BroadcastChannelType): Sy
 
       // Initialize the sync process for the new context
       initSync(syncContext);
+
+      // Replay awareness messages that arrived before this document context was registered
+      // (for example cached remote cursors sent right after joining the workspace).
+      const pending = pendingAwarenessMessages.current.get(syncContext.doc.guid);
+
+      if (pending && pending.length > 0) {
+        pendingAwarenessMessages.current.delete(syncContext.doc.guid);
+        pending.forEach((message) => {
+          try {
+            handleMessage(syncContext, message);
+          } catch (e) {
+            console.error('Failed to replay awareness message:', e);
+          }
+        });
+      }
 
       return syncContext;
     },

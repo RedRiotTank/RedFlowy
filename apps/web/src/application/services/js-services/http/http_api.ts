@@ -321,8 +321,8 @@ export async function getCurrentUser(): Promise<User> {
       email: string;
       name: string;
       metadata: {
-        icon_url: string;
-      };
+        icon_url?: string;
+      } | null;
       encryption_sign: null;
       latest_workspace_id: string;
       updated_at: number;
@@ -340,7 +340,7 @@ export async function getCurrentUser(): Promise<User> {
       uuid,
       email,
       name,
-      avatar: metadata.icon_url,
+      avatar: metadata?.icon_url || null,
       latestWorkspaceId: data.data.latest_workspace_id,
     };
   }
@@ -2489,4 +2489,60 @@ export async function revokeViewShareAccess(workspaceId: string, viewId: string,
   }
 
   return Promise.reject(res?.data);
+}
+
+
+export async function uploadUserImageAsset(file: File): Promise<string> {
+  const url = '/api/user/asset/image';
+  const formData = new FormData();
+
+  formData.append('asset', file);
+
+  try {
+    const response = await axiosInstance?.request<{
+      code: number;
+      data?: {
+        file_id: string;
+      };
+      message: string;
+    }>({
+      method: 'POST',
+      url,
+      data: formData,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+
+    const data = response?.data;
+
+    if (data?.code === 0 && data.data?.file_id) {
+      return data.data.file_id;
+    }
+
+    return Promise.reject({
+      code: data?.code || -1,
+      message: data?.message || 'Failed to upload profile picture',
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } catch (e: any) {
+    return Promise.reject({
+      code: e?.response?.data?.code || e?.response?.status || -1,
+      message: e?.response?.data?.message || e?.message || 'Failed to upload profile picture',
+    });
+  }
+}
+
+export async function updateUserMetadata(metadata: Record<string, unknown>) {
+  const url = '/api/user/update';
+  const response = await axiosInstance?.post<{
+    code: number;
+    message: string;
+  }>(url, { metadata });
+
+  if (response?.data.code === 0) {
+    return;
+  }
+
+  return Promise.reject(response?.data);
 }

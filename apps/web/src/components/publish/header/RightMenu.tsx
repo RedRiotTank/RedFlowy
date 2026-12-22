@@ -1,5 +1,5 @@
 import MoreActions from '@/components/_shared/more-actions/MoreActions';
-import { openOrDownload } from '@/utils/open_schema';
+import { REDFLOWY_GITHUB_URL } from '@/constants/links';
 import { Divider, IconButton, Tooltip } from '@mui/material';
 import { useCallback, useContext } from 'react';
 import { ReactComponent as Logo } from '@/assets/icons/logo.svg';
@@ -43,8 +43,12 @@ function RightMenu() {
         </Tooltip>
       )}
       <Divider orientation={'vertical'} className={'mx-2'} flexItem />
-      <Tooltip title={t('publish.downloadApp')}>
-        <button onClick={() => openOrDownload()}>
+      <Tooltip title={'RedFlowy on GitHub'}>
+        <button
+          type={'button'}
+          aria-label={'RedFlowy on GitHub'}
+          onClick={() => window.open(REDFLOWY_GITHUB_URL, '_blank', 'noopener,noreferrer')}
+        >
           <Logo className={'h-5 w-5'} />
         </button>
       </Tooltip>

@@ -31,6 +31,7 @@ export function useUsersSelector(awareness?: Awareness) {
         users.push({
           uid,
           name: meta.user_name,
+          avatar: meta.user_avatar || '',
           timestamp: state.timestamp,
           device_id: state.user.device_id,
           color: '',
@@ -85,6 +86,7 @@ export function useRemoteSelectionsSelector(awareness?: Awareness) {
           cursors.push({
             uid,
             name: meta.user_name,
+            avatar: meta.user_avatar || '',
             cursorColor: meta.cursor_color,
             selectionColor: meta.selection_color,
             selection: selection,
