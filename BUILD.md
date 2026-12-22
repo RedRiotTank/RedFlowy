@@ -72,6 +72,8 @@ RUSTFLAGS="--cfg tokio_unstable" cargo build \
   --package=dart-ffi --target x86_64-unknown-linux-gnu --features dart
 cp target/x86_64-unknown-linux-gnu/debug/libdart_ffi.so \
   ../appflowy_flutter/linux/flutter/dart_ffi/libdart_ffi.so
+restore_cargo_toml "$RUST_LIB_DIR"
+trap - EXIT
 
 # Flutter desktop bundle
 cd ../appflowy_flutter
