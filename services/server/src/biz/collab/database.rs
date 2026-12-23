@@ -57,10 +57,18 @@ fn resolve_board_dependencies(
   original_fields: &[Field],
 ) -> Result<LinkedViewDependencies, AppError> {
   let database_layout = DatabaseLayout::Board;
-  let (group_field, all_fields, deps_fields) = match original_fields
+  // Board grouping only supports single-select and checkbox fields. Prefer a
+  // single-select field (status/type/priority style), then a checkbox field; do
+  // not pick URL fields even though they are allowed by can_be_group().
+  let group_field = original_fields
     .iter()
-    .find(|f| FieldType::from(f.field_type).can_be_group())
-  {
+    .find(|f| FieldType::from(f.field_type) == FieldType::SingleSelect)
+    .or_else(|| {
+      original_fields
+        .iter()
+        .find(|f| FieldType::from(f.field_type) == FieldType::Checkbox)
+    });
+  let (group_field, all_fields, deps_fields) = match group_field {
     Some(field) => (field.clone(), original_fields.to_vec(), vec![]),
     None => {
       let card_status_field = create_card_status_field();
@@ -289,6 +297,15 @@ mod tests {
     let fields: Vec<Field> = vec![];
     let dependencies =
       resolve_dependencies_when_create_database_linked_view(database_layout, &fields).unwrap();
+    assert_eq!(dependencies.deps_fields.len(), 1);
+    // URL fields are allowed by FieldType::can_be_group() but are not supported by
+    // board grouping; they must be skipped in favor of a select/checkbox field.
+    let url_field = Field::from_field_type("link", FieldType::URL, false);
+    let dependencies = resolve_dependencies_when_create_database_linked_view(
+      database_layout,
+      &[url_field],
+    )
+    .unwrap();
     assert_eq!(dependencies.deps_fields.len(), 1);
     let deps_field = dependencies.deps_fields[0].clone();
     assert_eq!(deps_field.field_type, FieldType::SingleSelect as i64);

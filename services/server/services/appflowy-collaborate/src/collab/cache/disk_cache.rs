@@ -116,22 +116,17 @@ impl CollabDiskCache {
     s3_collab_threshold: usize,
     metrics: &CollabMetrics,
   ) -> AppResult<()> {
-    let mut delete_from_s3 = Vec::new();
     let key = collab_key(workspace_id, &params.object_id);
     if params.encoded_collab_v1.len() > s3_collab_threshold {
-      // put collab into S3
+      // Upload to S3 before writing the row. The Postgres row stores an empty blob for
+      // S3-backed collabs, so committing first would corrupt the collab if the upload
+      // is cancelled or fails.
       let encoded_collab = std::mem::take(&mut params.encoded_collab_v1);
-      tokio::spawn(Self::insert_blob_with_retries(
-        s3.clone(),
-        key,
-        encoded_collab,
-        3,
-      ));
+      Self::insert_blob_with_retries(s3.clone(), key, encoded_collab, 3).await?;
       metrics.s3_write_collab_count.inc();
     } else {
-      // put collab into Postgres (and remove outdated version from S3)
+      // put collab into Postgres
       metrics.pg_write_collab_count.inc();
-      delete_from_s3.push(key);
     }
 
     insert_into_af_collab(transaction, uid, workspace_id, &params).await?;
@@ -352,13 +347,16 @@ impl CollabDiskCache {
     let s3_count = blobs.len() as u64;
     let pg_count = delete_from_s3.len() as u64;
 
+    // Upload S3-backed collabs before committing their empty placeholder rows to
+    // Postgres. Otherwise cancellation of the snapshot future (for example when the
+    // workspace actor stops) can leave an empty blob in Postgres with no S3 object.
+    batch_put_collab_to_s3(&self.s3, blobs).await?;
+
     let mut transaction = self.pg_pool.begin().await?;
     let start = Instant::now();
     insert_into_af_collab_bulk_for_user(&mut transaction, uid, workspace_id, &params_list).await?;
     transaction.commit().await?;
     self.metrics.observe_pg_tx(start.elapsed());
-
-    batch_put_collab_to_s3(&self.s3, blobs).await?;
     if !delete_from_s3.is_empty() {
       let s3 = self.s3.clone();
       tokio::spawn(async move {
@@ -574,9 +572,13 @@ impl CollabDiskCache {
     mut retries: usize,
   ) -> Result<(), AppError> {
     let doc_state = Self::compress_encoded_collab(blob)?;
-    while let Err(err) = s3.put_blob(&key, doc_state.clone().into(), None).await {
-      match err {
-        AppError::ServiceTemporaryUnavailable(err) if retries > 0 => {
+    loop {
+      match s3.put_blob(&key, doc_state.clone().into(), None).await {
+        Ok(()) => {
+          tracing::trace!("saved collab to S3: {}", key);
+          return Ok(());
+        },
+        Err(AppError::ServiceTemporaryUnavailable(err)) if retries > 0 => {
           tracing::debug!(
             "S3 service is temporarily unavailable: {}. Remaining retries: {}",
             err,
@@ -585,14 +587,12 @@ impl CollabDiskCache {
           retries -= 1;
           sleep(Duration::from_secs(5)).await;
         },
-        err => {
+        Err(err) => {
           tracing::error!("Failed to save collab to S3: {}", err);
-          break;
+          return Err(err);
         },
       }
     }
-    tracing::trace!("saved collab to S3: {}", key);
-    Ok(())
   }
 
   fn compress_encoded_collab(encoded_collab_v1: Bytes) -> Result<Bytes, AppError> {
