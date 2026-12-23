@@ -2229,9 +2229,9 @@ dependencies = [
 [[package]]
 name = "collab-importer"
 version = "0.1.0"
-source = "git+https://github.com/AppFlowy-IO/AppFlowy-Collab?rev=e59260e524f33104b0ddcd6bb8f6218cad0f7e18#e59260e524f33104b0ddcd6bb8f6218cad0f7e18"
 dependencies = [
  "anyhow",
+ "assert-json-diff",
  "async-recursion",
  "async-trait",
  "async_zip",
@@ -2250,16 +2250,19 @@ dependencies = [
  "fxhash",
  "hex",
  "markdown",
+ "nanoid",
  "percent-encoding",
  "rayon",
  "sanitize-filename",
  "serde",
  "serde_json",
  "sha2",
- "thiserror 1.0.69",
+ "tempfile",
+ "thiserror 2.0.12",
  "tokio",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "uuid",
  "walkdir",
  "zip",

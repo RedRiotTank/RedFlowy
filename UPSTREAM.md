@@ -248,6 +248,8 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - Fixed `src/api/data_import.rs` to derive the public host from `APPFLOWY_BASE_URL` / `APPFLOWY_WEB_URL` (or request host headers) instead of defaulting to `https://beta.appflowy.cloud`, and to store the real uploaded file size in `af_import_task` instead of `0`.
    - Bound the worker metrics listener to `0.0.0.0:4001` for container compatibility and prevented the worker background indexer from running when imports are enabled without AI configuration.
    - Verified end-to-end on the demo: an uploaded Notion Markdown+CSV export completed through the worker, creating the imported workspace and populated folders/databases.
+   - Vendored the `collab-importer` crate at the same upstream revision as `services/server/libs/collab-importer` and patched `src/notion/walk_dir.rs` / `page.rs` for real Notion exports: subpage folders without the 32-char Notion id are now matched to their sibling `Name <id>.md` / `Name <id>_all.csv` files instead of creating duplicate pages/spaces; CSV row names are matched after trimming whitespace; UTF-8 BOM is stripped before parsing database CSV headers; the import container space is named `General` and the imported workspace/root view are renamed to the exported root page title.
+   - Made Compose image pulling configurable (`REDFLOWY_PULL_POLICY`, default `missing`) so self-hosted users pull GHCR images by default while the stage demo can set `never` and deploy locally built images without Docker attempting a remote pull.
 
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets

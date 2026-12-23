@@ -20,9 +20,9 @@ use collab_importer::util::FileId;
 use database::collab::{insert_into_af_collab_bulk_for_user, select_blob_from_af_collab};
 use database::resource_usage::{insert_blob_metadata_bulk, BulkInsertMeta};
 use database::workspace::{
-  delete_from_workspace, select_import_task, select_workspace_database_storage_id,
-  update_import_task_status, update_updated_at_of_workspace_with_uid, update_workspace_status,
-  ImportTaskState,
+  delete_from_workspace, rename_workspace, select_import_task,
+  select_workspace_database_storage_id, update_import_task_status,
+  update_updated_at_of_workspace_with_uid, update_workspace_status, ImportTaskState,
 };
 use database_entity::dto::CollabParams;
 
@@ -892,6 +892,12 @@ async fn process_unzip_file(
     .import()
     .await
     .map_err(ImportError::ImportCollabError)?;
+  let workspace_display_name = imported
+    .views()
+    .first()
+    .map(|view| view.notion_name.clone())
+    .filter(|name| !name.trim().is_empty())
+    .unwrap_or_else(|| import_task.workspace_name.clone());
   let nested_views = imported.build_nested_views().await;
   trace!(
     "[Import]: {} imported nested views:{}",
@@ -924,6 +930,13 @@ async fn process_unzip_file(
     nested_views.len()
   );
   folder.insert_nested_views(nested_views.into_inner(), import_task.uid);
+  // Keep the workspace/folder root title aligned with the exported root page instead of
+  // leaving the raw Notion export zip filename (or `Imported Space`) as the workspace name.
+  folder.update_view(
+    &import_task.workspace_id,
+    |update| update.set_name(&workspace_display_name).done(),
+    import_task.uid,
+  );
 
   let mut resources = vec![];
   let mut collab_params_list = vec![];
@@ -1139,6 +1152,14 @@ async fn process_unzip_file(
     .map_err(|err| {
       ImportError::Internal(anyhow!(
         "Failed to update workspace status when importing data: {:?}",
+        err
+      ))
+    })?;
+  rename_workspace(&mut transaction, &workspace_id, &workspace_display_name)
+    .await
+    .map_err(|err| {
+      ImportError::Internal(anyhow!(
+        "Failed to rename imported workspace when importing data: {:?}",
         err
       ))
     })?;

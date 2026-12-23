@@ -44,6 +44,7 @@ services:
 
   gotrue:
     image: ${REDFLOWY_GOTRUE_IMAGE:-ghcr.io/redriottank/redflowy-gotrue:latest}
+    pull_policy: ${REDFLOWY_PULL_POLICY:-missing}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -87,6 +88,7 @@ services:
 
   server:
     image: ${REDFLOWY_SERVER_IMAGE:-ghcr.io/redriottank/redflowy-server:latest}
+    pull_policy: ${REDFLOWY_PULL_POLICY:-missing}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -141,6 +143,7 @@ services:
 
   worker:
     image: ${REDFLOWY_SERVER_IMAGE:-ghcr.io/redriottank/redflowy-server:latest}
+    pull_policy: ${REDFLOWY_PULL_POLICY:-missing}
     command: ["appflowy_worker"]
     restart: unless-stopped
     depends_on:
@@ -178,6 +181,7 @@ services:
 
   web:
     image: ${REDFLOWY_WEB_IMAGE:-ghcr.io/redriottank/redflowy-web:latest}
+    pull_policy: ${REDFLOWY_PULL_POLICY:-missing}
     restart: unless-stopped
     environment:
       - APPFLOWY_BASE_URL=${APPFLOWY_BASE_URL:?set APPFLOWY_BASE_URL}

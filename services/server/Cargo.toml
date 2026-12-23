@@ -187,6 +187,7 @@ members = [
   "admin_frontend",
   "libs/app-error",
   "libs/workspace-template",
+  "libs/collab-importer",
   "libs/access-control",
   "libs/collab-rt-protocol",
   "libs/collab-stream",
@@ -284,7 +285,7 @@ collab-folder = { version = "0.2.0" }
 collab-document = { version = "0.2.0" }
 collab-database = { version = "0.2.0" }
 collab-user = { version = "0.2.0" }
-collab-importer = { version = "0.1.0" }
+collab-importer = { path = "libs/collab-importer" }
 async-openai = "0.28.0"
 collab-plugins = { version = "0.2.0" }
 smallvec = "1.15.0"
@@ -313,7 +314,6 @@ collab-folder = { git = "https://github.com/AppFlowy-IO/AppFlowy-Collab", rev = 
 collab-document = { git = "https://github.com/AppFlowy-IO/AppFlowy-Collab", rev = "e59260e524f33104b0ddcd6bb8f6218cad0f7e18" }
 collab-user = { git = "https://github.com/AppFlowy-IO/AppFlowy-Collab", rev = "e59260e524f33104b0ddcd6bb8f6218cad0f7e18" }
 collab-database = { git = "https://github.com/AppFlowy-IO/AppFlowy-Collab", rev = "e59260e524f33104b0ddcd6bb8f6218cad0f7e18" }
-collab-importer = { git = "https://github.com/AppFlowy-IO/AppFlowy-Collab", rev = "e59260e524f33104b0ddcd6bb8f6218cad0f7e18" }
 collab-plugins = { git = "https://github.com/AppFlowy-IO/AppFlowy-Collab", rev = "e59260e524f33104b0ddcd6bb8f6218cad0f7e18" }
 
 [features]
