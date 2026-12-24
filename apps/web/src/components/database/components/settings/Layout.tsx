@@ -23,11 +23,20 @@ function Layout ({
   const updateLayout = useUpdateDatabaseLayout(viewId);
   const options = useMemo(() => [{
     value: DatabaseViewLayout.Grid,
-    label: t('grid.menuName'),
+    label: 'Table',
   }, {
     value: DatabaseViewLayout.Board,
-    label: t('board.menuName'),
-  }], [t]);
+    label: 'Board',
+  }, {
+    value: DatabaseViewLayout.Calendar,
+    label: 'Calendar',
+  }, {
+    value: DatabaseViewLayout.List,
+    label: 'List',
+  }, {
+    value: DatabaseViewLayout.Gallery,
+    label: 'Gallery',
+  }], []);
 
   return (
     <DropdownMenuSub>

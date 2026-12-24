@@ -12,6 +12,7 @@ import {
   TestDatabasePromptConfig,
   Subscription,
   MentionablePerson,
+  DatabaseRelations,
 } from '@/application/types';
 import { AxiosInstance } from 'axios';
 import EventEmitter from 'events';
@@ -67,6 +68,7 @@ export interface EditorContextState {
   uploadFile?: (file: File) => Promise<string>;
   requestInstance?: AxiosInstance | null;
   getMoreAIContext?: () => string;
+  loadDatabaseRelations?: () => Promise<DatabaseRelations | undefined>;
   loadDatabasePrompts?: LoadDatabasePrompts;
   testDatabasePromptConfig?: TestDatabasePromptConfig;
   getSubscriptions?: (() => Promise<Subscription[]>) | undefined;

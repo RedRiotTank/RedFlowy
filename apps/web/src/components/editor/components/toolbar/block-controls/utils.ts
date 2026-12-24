@@ -51,6 +51,8 @@ export function getBlockCssProperty(node: Element) {
       return 'my-4';
     case BlockType.DividerBlock:
       return 'my-[-4px]';
+    case BlockType.ButtonBlock:
+      return 'my-1.5';
     default:
       return 'my-2';
   }

@@ -19,6 +19,9 @@ function Settings ({
 
     switch (layout) {
       case DatabaseViewLayout.Grid:
+      case DatabaseViewLayout.Calendar:
+      case DatabaseViewLayout.List:
+      case DatabaseViewLayout.Gallery:
         return GridSettings;
       case DatabaseViewLayout.Board:
         return BoardSettings;

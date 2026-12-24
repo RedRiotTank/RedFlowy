@@ -13,6 +13,7 @@ import {
   AlignType,
   BlockData,
   BlockType,
+  ButtonBlockData,
   CalloutBlockData,
   HeadingBlockData,
   ImageBlockData,
@@ -29,6 +30,7 @@ import { ReactComponent as EmojiIcon } from '@/assets/icons/add_emoji.svg';
 import { ReactComponent as AskAIIcon } from '@/assets/icons/ai.svg';
 import { ReactComponent as BulletedListIcon } from '@/assets/icons/bulleted_list.svg';
 import { ReactComponent as CalloutIcon } from '@/assets/icons/callout.svg';
+import { ReactComponent as ButtonIcon } from '@/assets/icons/button.svg';
 import { ReactComponent as ContinueWritingIcon } from '@/assets/icons/continue_writing.svg';
 import { ReactComponent as DividerIcon } from '@/assets/icons/divider.svg';
 import { ReactComponent as OutlineIcon } from '@/assets/icons/doc.svg';
@@ -467,6 +469,19 @@ export function SlashPanel({
       //   icon: <CalendarIcon />,
       //   keywords: ['linked', 'calendar', 'date'],
       // },
+      {
+        label: 'Button',
+        key: 'button',
+        icon: <ButtonIcon />,
+        keywords: ['button', 'action', 'cta', 'form'],
+        onClick: () => {
+          turnInto(BlockType.ButtonBlock, {
+            label: 'New button',
+            icon: '⚡',
+            actions: [],
+          } as ButtonBlockData);
+        },
+      },
       {
         label: t('document.slashMenu.name.callout'),
         key: 'callout',

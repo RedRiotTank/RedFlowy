@@ -3,18 +3,20 @@ use crate::imported_collab::{ImportType, ImportedCollab, ImportedCollabInfo};
 
 use collab_database::database::{Database, get_row_document_id};
 use collab_database::template::csv::{CSVResource, CSVTemplate};
-use collab_document::blocks::{BlockType, TextDelta, mention_block_data, mention_block_delta};
+use collab_document::blocks::{BlockType, DocumentData, TextDelta, mention_block_data, mention_block_delta};
 use collab_document::document::Document;
 use collab_document::importer::define::URL_FIELD;
 use collab_document::importer::md_importer::{MDImporter, create_image_block};
 use collab_entity::CollabType;
 use futures::stream::{self, StreamExt};
 
-use crate::notion::file::NotionFile;
+use crate::notion::file::{NotionDatabaseLayoutHint, NotionFile};
 use crate::notion::walk_dir::{extract_delta_link, extract_external_links};
 use crate::notion::{CSVRelation, ImportedCollabInfoStream};
 use crate::util::{FileId, upload_file_url};
 use collab::core::collab::default_client_id;
+use collab::preclude::{Any, Map, MapExt, MapRef};
+use fancy_regex::Regex;
 use collab_database::database_trait::NoPersistenceDatabaseCollabService;
 use collab_database::rows::RowId;
 use collab_database::template::builder::FileUrlBuilder;
@@ -139,7 +141,9 @@ impl NotionPage {
         let resource_paths = self.notion_file.upload_files();
         let md_importer = MDImporter::new(None);
         let content = fs::read_to_string(file_path).await?;
-        let document_data = md_importer.import(&self.view_id, content)?;
+        let (content, imported_buttons) = extract_notion_buttons(&content);
+        let mut document_data = md_importer.import(&self.view_id, content)?;
+        apply_imported_buttons(&mut document_data, &imported_buttons);
         let mut document = Document::create(&self.view_id, document_data, default_client_id())?;
 
         let url_builder = |view_id, path| async move {
@@ -529,6 +533,9 @@ impl NotionPage {
         let service = Arc::new(NoPersistenceDatabaseCollabService::new(default_client_id()));
         let mut database =
           Database::create_with_template(database_template, service.clone(), service).await?;
+        if let NotionFile::CSV { layout_hint: Some(layout_hint), .. } = &self.notion_file {
+          apply_imported_database_layout(&mut database, *layout_hint);
+        }
         let mut row_documents = row_documents.clone();
 
         if let Some(field) = database.get_primary_field() {
@@ -668,6 +675,152 @@ impl NotionPage {
       },
       _ => Ok(None),
     }
+  }
+}
+
+
+#[derive(Debug, Clone)]
+struct ImportedButton {
+  label: String,
+  icon: String,
+  actions: Vec<serde_json::Value>,
+}
+
+fn parse_html_attrs(raw: &str) -> HashMap<String, String> {
+  let mut attrs = HashMap::new();
+  let re = Regex::new(r#"(?is)([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#).unwrap();
+  for caps in re.captures_iter(raw) {
+    let Ok(caps) = caps else { continue };
+    let Some(name) = caps.get(1) else { continue };
+    let value = caps
+      .get(2)
+      .or_else(|| caps.get(3))
+      .or_else(|| caps.get(4))
+      .map(|m| m.as_str().to_string())
+      .unwrap_or_default();
+    attrs.insert(name.as_str().to_lowercase(), value);
+  }
+  attrs
+}
+
+fn strip_html_tags(input: &str) -> String {
+  let re = Regex::new(r"(?is)<[^>]+>").unwrap();
+  let text = re.replace_all(input, "");
+  text
+    .replace("&nbsp;", " ")
+    .replace("&amp;", "&")
+    .replace("&lt;", "<")
+    .replace("&gt;", ">")
+    .replace("&quot;", "\"")
+    .trim()
+    .to_string()
+}
+
+/// Converts raw HTML `<button ...>Label</button>` elements (for example from
+/// HTML-based Notion exports) into RedFlowy button blocks. Attributes:
+/// `data-icon`, `data-actions` (JSON), `data-database`, `data-page`,
+/// `data-open-mode`.
+fn extract_notion_buttons(content: &str) -> (String, Vec<ImportedButton>) {
+  let re = Regex::new(r"(?is)<button\b([^>]*)>(.*?)</button>").unwrap();
+  let mut buttons = Vec::new();
+  let mut out = String::with_capacity(content.len());
+  let mut last = 0usize;
+
+  for caps in re.captures_iter(content) {
+    let Ok(caps) = caps else { continue };
+    let Some(full) = caps.get(0) else { continue };
+    let attrs = parse_html_attrs(caps.get(1).map_or("", |m| m.as_str()));
+    let label = attrs
+      .get("data-label")
+      .cloned()
+      .filter(|s| !s.trim().is_empty())
+      .unwrap_or_else(|| strip_html_tags(caps.get(2).map_or("", |m| m.as_str())));
+    let label = if label.is_empty() { "Button".to_string() } else { label };
+    let icon = attrs.get("data-icon").cloned().unwrap_or_else(|| "⚡".to_string());
+    let open_mode = attrs
+      .get("data-open-mode")
+      .cloned()
+      .unwrap_or_else(|| "none".to_string());
+
+    let actions = if let Some(actions) = attrs.get("data-actions") {
+      serde_json::from_str::<Vec<serde_json::Value>>(actions).unwrap_or_default()
+    } else if let Some(database) = attrs.get("data-database").filter(|s| !s.trim().is_empty()) {
+      vec![json!({
+        "id": uuid::Uuid::new_v4().to_string(),
+        "type": "create_page",
+        "databaseName": database,
+        "openMode": open_mode,
+      })]
+    } else if let Some(page) = attrs.get("data-page").filter(|s| !s.trim().is_empty()) {
+      vec![json!({
+        "id": uuid::Uuid::new_v4().to_string(),
+        "type": "open_page",
+        "pageId": page,
+        "openMode": if open_mode == "none" { "side_peek" } else { open_mode.as_str() },
+      })]
+    } else {
+      vec![]
+    };
+
+    out.push_str(&content[last..full.start()]);
+    let token = format!("REDFLOWY_BUTTON_{}", buttons.len());
+    out.push_str("\n\n");
+    out.push_str(&token);
+    out.push_str("\n\n");
+    buttons.push(ImportedButton { label, icon, actions });
+    last = full.end();
+  }
+
+  out.push_str(&content[last..]);
+  (out, buttons)
+}
+
+fn apply_imported_buttons(document_data: &mut DocumentData, buttons: &[ImportedButton]) {
+  if buttons.is_empty() {
+    return;
+  }
+  let mut text_map = document_data.meta.text_map.as_mut();
+  for (block_id, block) in document_data.blocks.iter_mut() {
+    if block.ty != "paragraph" {
+      continue;
+    }
+    let Some(text_map) = text_map.as_mut() else { continue };
+    let Some(delta) = text_map.get(block_id) else { continue };
+    let token = delta
+      .split("REDFLOWY_BUTTON_")
+      .nth(1)
+      .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next())
+      .unwrap_or("");
+    if token.is_empty() {
+      continue;
+    }
+    let Ok(index) = token.parse::<usize>() else { continue };
+    let Some(imported) = buttons.get(index) else { continue };
+    block.ty = "button".to_string();
+    block.data = HashMap::from([
+      ("label".to_string(), json!(imported.label)),
+      ("icon".to_string(), json!(imported.icon)),
+      ("actions".to_string(), json!(imported.actions)),
+    ]);
+    block.external_id = None;
+    block.external_type = None;
+    text_map.remove(block_id);
+  }
+}
+
+fn apply_imported_database_layout(database: &mut Database, layout_hint: NotionDatabaseLayoutHint) {
+  let code = layout_hint.database_layout_code();
+  let data = database.collab.data.clone();
+  let mut txn = database.collab.transact_mut();
+  let Some(views): Option<MapRef> = data.get_with_path(&txn, ["database", "views"]) else {
+    return;
+  };
+  let view_maps: Vec<MapRef> = views
+    .iter(&txn)
+    .filter_map(|(_, value)| value.cast::<MapRef>().ok())
+    .collect();
+  for view in view_maps {
+    view.insert(&mut txn, "layout", Any::BigInt(code));
   }
 }
 

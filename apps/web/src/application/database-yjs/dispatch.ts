@@ -59,6 +59,7 @@ import {
   YDatabaseBoardLayoutSetting,
   YDatabaseCalculation,
   YDatabaseCalculations,
+  YDatabaseCalendarLayoutSetting,
   YDatabaseCell,
   YDatabaseField,
   YDatabaseFieldOrders,
@@ -1991,6 +1992,31 @@ function generateBoardLayoutSettings() {
   return layoutSettings;
 }
 
+function generateCalendarLayoutSettings(fieldOrders: YDatabaseFieldOrders, database: YDatabase) {
+  const layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+  const layoutSetting = new Y.Map() as YDatabaseCalendarLayoutSetting;
+  let dateFieldId = '';
+
+  fieldOrders?.toArray().some(({ id }) => {
+    const field = database.get(YjsDatabaseKey.fields)?.get(id);
+
+    if (field && Number(field.get(YjsDatabaseKey.type)) === FieldType.DateTime) {
+      dateFieldId = id;
+      return true;
+    }
+
+    return false;
+  });
+
+  layoutSetting.set(YjsDatabaseKey.field_id, dateFieldId);
+  layoutSetting.set(YjsDatabaseKey.first_day_of_week, 0);
+  layoutSetting.set(YjsDatabaseKey.show_week_numbers, true);
+  layoutSetting.set(YjsDatabaseKey.show_weekends, true);
+  layoutSetting.set(YjsDatabaseKey.layout_ty, 0);
+  layoutSettings.set('2', layoutSetting);
+  return layoutSettings;
+}
+
 function generateBoardGroup(database: YDatabase, fieldOrders: YDatabaseFieldOrders) {
   const groups = new Y.Array() as YDatabaseGroups;
   let groupField: YDatabaseField | undefined;
@@ -2045,11 +2071,15 @@ export function useAddDatabaseView() {
         [DatabaseViewLayout.Grid]: ViewLayout.Grid,
         [DatabaseViewLayout.Board]: ViewLayout.Board,
         [DatabaseViewLayout.Calendar]: ViewLayout.Calendar,
+        [DatabaseViewLayout.List]: ViewLayout.Grid,
+        [DatabaseViewLayout.Gallery]: ViewLayout.Grid,
       }[layout];
       const name = {
-        [DatabaseViewLayout.Grid]: 'Grid',
+        [DatabaseViewLayout.Grid]: 'Table',
         [DatabaseViewLayout.Board]: 'Board',
         [DatabaseViewLayout.Calendar]: 'Calendar',
+        [DatabaseViewLayout.List]: 'List',
+        [DatabaseViewLayout.Gallery]: 'Gallery',
       }[layout];
       const databaseId = database.get(YjsDatabaseKey.id);
 
@@ -2099,6 +2129,9 @@ export function useAddDatabaseView() {
               groups = generateBoardGroup(database, refFieldOrders);
               fieldSettings = generateBoardSetting(database);
               layoutSettings = generateBoardLayoutSettings();
+            } else if (layout === DatabaseViewLayout.Calendar) {
+              fieldSettings = generateBoardSetting(database);
+              layoutSettings = generateCalendarLayoutSettings(refFieldOrders, database);
             }
 
             newView.set(YjsDatabaseKey.database_id, databaseId);
@@ -2154,6 +2187,13 @@ export function useUpdateDatabaseLayout(viewId: string) {
               const layoutSettings = generateBoardLayoutSettings();
 
               view.set(YjsDatabaseKey.groups, groups);
+              view.set(YjsDatabaseKey.field_settings, settings);
+              view.set(YjsDatabaseKey.layout_settings, layoutSettings);
+            } else if (layout === DatabaseViewLayout.Calendar) {
+              const fieldOrders = view.get(YjsDatabaseKey.field_orders);
+              const settings = generateBoardSetting(database);
+              const layoutSettings = generateCalendarLayoutSettings(fieldOrders, database);
+
               view.set(YjsDatabaseKey.field_settings, settings);
               view.set(YjsDatabaseKey.layout_settings, layoutSettings);
             }

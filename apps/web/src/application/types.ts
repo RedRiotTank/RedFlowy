@@ -44,6 +44,7 @@ export enum BlockType {
   SimpleTableCellBlock = 'simple_table_cell',
   ColumnsBlock = 'simple_columns',
   ColumnBlock = 'simple_column',
+  ButtonBlock = 'button',
 }
 
 export enum InlineBlockType {
@@ -73,6 +74,27 @@ export interface HeadingBlockData extends BlockData {
 
 export interface NumberedListBlockData extends BlockData {
   number: number;
+}
+
+export type ButtonActionType = 'create_page' | 'open_page' | 'open_link';
+export type ButtonOpenMode = 'none' | 'side_peek' | 'full_page';
+
+export interface ButtonAction {
+  id: string;
+  type: ButtonActionType;
+  databaseViewId?: string;
+  databaseName?: string;
+  pageId?: string;
+  url?: string;
+  title?: string;
+  properties?: Record<string, string>;
+  openMode?: ButtonOpenMode;
+}
+
+export interface ButtonBlockData extends BlockData {
+  label?: string;
+  icon?: string;
+  actions?: ButtonAction[];
 }
 
 export interface TodoListBlockData extends BlockData {
@@ -526,6 +548,8 @@ export enum DatabaseViewLayout {
   Grid = 0,
   Board = 1,
   Calendar = 2,
+  List = 3,
+  Gallery = 4,
 }
 
 export interface YDatabaseView extends Y.Map<unknown> {
@@ -747,6 +771,8 @@ export const databaseLayoutMap = {
   [DatabaseViewLayout.Grid]: 'grid',
   [DatabaseViewLayout.Board]: 'board',
   [DatabaseViewLayout.Calendar]: 'calendar',
+  [DatabaseViewLayout.List]: 'list',
+  [DatabaseViewLayout.Gallery]: 'gallery',
 };
 
 export enum FontLayout {

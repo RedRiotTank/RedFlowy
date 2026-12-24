@@ -55,6 +55,39 @@ body {
   }
 }
 
+// Horizontal scrollbars that stay inside a database block (instead of the
+// full-page sticky overlay that used to span the whole screen).
+.redflowy-db-hscroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-primary-hover) transparent;
+
+  &::-webkit-scrollbar {
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--border-primary-hover);
+    border-radius: 999px;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--text-tertiary);
+  }
+}
+
+.redflowy-hidden-hscroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 
 .appflowy-date-picker-calendar {
   width: 100%;

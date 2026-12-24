@@ -13,6 +13,43 @@ pub enum LinkType {
   Markdown,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotionDatabaseLayoutHint {
+  Table,
+  Board,
+  Calendar,
+  List,
+  Gallery,
+}
+
+impl NotionDatabaseLayoutHint {
+  pub fn from_name(name: &str) -> Option<Self> {
+    let lower = name.to_lowercase();
+    let first = lower
+      .split(|c: char| !c.is_alphanumeric())
+      .find(|part| !part.is_empty())
+      .unwrap_or("");
+    match first {
+      "board" | "kanban" => Some(Self::Board),
+      "calendar" => Some(Self::Calendar),
+      "list" => Some(Self::List),
+      "gallery" => Some(Self::Gallery),
+      "table" | "grid" => Some(Self::Table),
+      _ => None,
+    }
+  }
+
+  pub fn database_layout_code(self) -> i64 {
+    match self {
+      Self::Table => 0,
+      Self::Board => 1,
+      Self::Calendar => 2,
+      Self::List => 3,
+      Self::Gallery => 4,
+    }
+  }
+}
+
 #[derive(Debug, Default, Clone)]
 pub enum NotionFile {
   #[default]
@@ -22,6 +59,7 @@ pub enum NotionFile {
     size: u64,
     resources: Vec<Resource>,
     row_documents: Vec<ImportedRowDocument>,
+    layout_hint: Option<NotionDatabaseLayoutHint>,
   },
   CSVPart {
     file_path: PathBuf,

@@ -2,13 +2,12 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Element } from 'slate';
-import { ReactEditor, useReadOnly, useSlateStatic } from 'slate-react';
+import { useReadOnly, useSlateStatic } from 'slate-react';
 
 import { View, YDoc, YjsDatabaseKey, YjsEditorKey } from '@/application/types';
 import { Database } from '@/components/database';
 import { DatabaseNode, EditorElementProps } from '@/components/editor/editor.type';
 import { useEditorContext } from '@/components/editor/EditorContext';
-import { getScrollParent } from '@/components/global-comment/utils';
 
 export const DatabaseBlock = memo(
   forwardRef<HTMLDivElement, EditorElementProps<DatabaseNode>>(({ node, children, ...attributes }, ref) => {
@@ -124,39 +123,6 @@ export const DatabaseBlock = memo(
       return database?.get(YjsDatabaseKey.views)?.get(selectedViewId);
     }, [doc, selectedViewId]);
 
-    const [paddingStart, setPaddingStart] = useState(0);
-    const [paddingEnd, setPaddingEnd] = useState(0);
-    const [width, setWidth] = useState(0);
-
-    useEffect(() => {
-      const dom = ReactEditor.toDOMNode(editor, node);
-
-      const scrollContainer = dom.closest('.appflowy-scroll-container') || (getScrollParent(dom) as HTMLElement);
-
-      if (!dom || !scrollContainer) return;
-
-      const onResize = () => {
-        const rect = scrollContainer.getBoundingClientRect();
-        const blockRect = dom.getBoundingClientRect();
-
-        const offsetLeft = blockRect.left - rect.left;
-        const offsetRight = rect.right - blockRect.right;
-
-        setWidth(rect.width);
-        setPaddingStart(offsetLeft);
-        setPaddingEnd(offsetRight);
-      };
-
-      onResize();
-
-      const resizeObserver = new ResizeObserver(onResize);
-
-      resizeObserver.observe(scrollContainer);
-      return () => {
-        resizeObserver.disconnect();
-      };
-    }, [editor, selectedView, node]);
-
     return (
       <>
         <div {...attributes} contentEditable={readOnly ? false : undefined} className={`relative w-full cursor-pointer`}>
@@ -167,16 +133,10 @@ export const DatabaseBlock = memo(
           <div
             contentEditable={false}
             ref={containerRef}
-            className={`container-bg relative my-1 flex w-full select-none flex-col`}
+            className={`container-bg relative my-1 flex w-full min-w-0 select-none flex-col overflow-hidden`}
           >
             {selectedViewId && doc ? (
-              <div
-                className={'relative'}
-                style={{
-                  left: `-${paddingStart}px`,
-                  width,
-                }}
-              >
+              <div className={'relative w-full min-w-0'}>
                 <Database
                   {...context}
                   workspaceId={workspaceId}
@@ -192,8 +152,8 @@ export const DatabaseBlock = memo(
                   visibleViewIds={visibleViewIds}
                   onChangeView={onChangeView}
                   showActions={true}
-                  paddingStart={paddingStart}
-                  paddingEnd={paddingEnd}
+                  paddingStart={0}
+                  paddingEnd={0}
                   isDocumentBlock={true}
                 />
               </div>

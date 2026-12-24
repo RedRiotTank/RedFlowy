@@ -9,8 +9,7 @@ import { useColumnsDrag } from '@/components/database/components/board/drag-and-
 import Columns from '@/components/database/components/board/group/Columns';
 import GroupStickyHeader from '@/components/database/components/board/group/GroupStickyHeader';
 import { DeleteRowConfirm } from '@/components/database/components/database-row/DeleteRowConfirm';
-import DatabaseStickyBottomOverlay from '@/components/database/components/sticky-overlay/DatabaseStickyBottomOverlay';
-import DatabaseStickyHorizontalScrollbar from '@/components/database/components/sticky-overlay/DatabaseStickyHorizontalScrollbar';
+import DatabaseHorizontalScrollbar from '@/components/database/components/sticky-overlay/DatabaseHorizontalScrollbar';
 import DatabaseStickyTopOverlay from '@/components/database/components/sticky-overlay/DatabaseStickyTopOverlay';
 import { getScrollParent } from '@/components/global-comment/utils';
 
@@ -79,7 +78,7 @@ export const Group = ({ groupId }: GroupProps) => {
   const { contextValue, scrollableRef: ref } = useColumnsDrag(groupId, columns, getCards, fieldId);
 
   const bottomScrollbarRef = useRef<HTMLDivElement>(null);
-  const [isHover, setIsHover] = useState(false);
+  const [containerWidth, setContainerWidth] = useState(0);
   const [verticalScrollContainer, setVerticalScrollContainer] = useState<HTMLElement | null>(null);
   const getVerticalScrollContainer = useCallback((el: HTMLDivElement) => {
     return (el.closest('.appflowy-scroll-container') || getScrollParent(el)) as HTMLElement;
@@ -118,6 +117,27 @@ export const Group = ({ groupId }: GroupProps) => {
     };
   }, [ref, verticalScrollContainer]);
 
+  useEffect(() => {
+    const el = ref.current;
+
+    if (!el) return;
+
+    const updateSize = () => {
+      setTotalSize(el.scrollWidth);
+      setContainerWidth(el.clientWidth);
+    };
+
+    updateSize();
+
+    const observer = new ResizeObserver(updateSize);
+
+    observer.observe(el);
+    const inner = innerRef.current;
+
+    if (inner) observer.observe(inner);
+    return () => observer.disconnect();
+  }, [columns.length, ref]);
+
   if (notFound) {
     return (
       <div className={'mt-[10%] flex h-full w-full flex-col items-center gap-2 text-text-secondary'}>
@@ -131,46 +151,54 @@ export const Group = ({ groupId }: GroupProps) => {
   if (readOnly && columns.length === 0) return null;
   return (
     <BoardDragContext.Provider value={contextValue}>
-      <div
-        onMouseEnter={() => {
-          setIsHover(true);
-        }}
-        tabIndex={0}
-        onMouseLeave={() => setIsHover(false)}
-        ref={(el) => {
-          ref.current = el;
-          if (!el) return;
-          const container = getVerticalScrollContainer(el);
+      <div className={'flex h-full min-h-0 w-full min-w-0 flex-1 flex-col'}>
+        <DatabaseHorizontalScrollbar
+          ref={bottomScrollbarRef}
+          visible={Boolean(totalSize > 0 && containerWidth > 0 && totalSize > containerWidth + 1)}
+          totalSize={totalSize}
+          onScrollLeft={(scrollLeft) => {
+            ref.current?.scrollTo({
+              left: scrollLeft,
+              behavior: 'auto',
+            });
+          }}
+        />
+        <div
+          tabIndex={0}
+          ref={(el) => {
+            ref.current = el;
+            if (!el) return;
+            const container = getVerticalScrollContainer(el);
 
-          if (!container) return;
-          setVerticalScrollContainer(container);
-          setElement(el);
-        }}
-        className={'appflowy-custom-scroller h-full overflow-x-auto px-24 focus:outline-none max-sm:!px-6'}
-        style={{
-          paddingLeft: paddingStart,
-          paddingRight: paddingEnd,
-          scrollBehavior: 'auto',
-        }}
-        onScroll={(e) => {
-          const scrollLeft = e.currentTarget.scrollLeft;
+            if (!container) return;
+            setVerticalScrollContainer(container);
+            setElement(el);
+          }}
+          className={'appflowy-custom-scroller redflowy-hidden-hscroll min-h-0 min-w-0 flex-1 overflow-x-auto px-24 focus:outline-none max-sm:!px-6'}
+          style={{
+            paddingLeft: paddingStart,
+            paddingRight: paddingEnd,
+            scrollBehavior: 'auto',
+            scrollbarWidth: 'none',
+          }}
+          onScroll={(e) => {
+            const scrollLeft = e.currentTarget.scrollLeft;
 
-          const bottomScrollbar = bottomScrollbarRef.current;
+            const bottomScrollbar = bottomScrollbarRef.current;
 
-          setTotalSize(e.currentTarget.scrollWidth);
-          stickyHeaderRef.current?.scroll({
-            left: scrollLeft,
-            behavior: 'auto',
-          });
+            setTotalSize(e.currentTarget.scrollWidth);
+            stickyHeaderRef.current?.scroll({
+              left: scrollLeft,
+              behavior: 'auto',
+            });
 
-          if (!bottomScrollbar) return;
+            if (!bottomScrollbar) return;
 
-          bottomScrollbar.scroll({
-            left: scrollLeft,
-            behavior: 'auto',
-          });
-        }}
-      >
+            if (Math.abs(bottomScrollbar.scrollLeft - scrollLeft) > 0.5) {
+              bottomScrollbar.scrollLeft = scrollLeft;
+            }
+          }}
+        >
         <div className='flex h-full w-fit min-w-full flex-col'>
           <Columns
             groupId={groupId}
@@ -197,19 +225,7 @@ export const Group = ({ groupId }: GroupProps) => {
             }}
           />
         </DatabaseStickyTopOverlay>
-        <DatabaseStickyBottomOverlay scrollElement={verticalScrollContainer}>
-          <DatabaseStickyHorizontalScrollbar
-            onScrollLeft={(scrollLeft) => {
-              ref.current?.scrollTo({
-                left: scrollLeft,
-                behavior: 'auto',
-              });
-            }}
-            ref={bottomScrollbarRef}
-            totalSize={totalSize}
-            visible={isHover}
-          />
-        </DatabaseStickyBottomOverlay>
+        </div>
       </div>
       {deleteConfirm && (
         <DeleteRowConfirm

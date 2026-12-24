@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 
 import { useDatabase, useDatabaseContext } from '@/application/database-yjs';
 import { useAddDatabaseView, useUpdateDatabaseView } from '@/application/database-yjs/dispatch';
-import { DatabaseViewLayout, View, ViewLayout, YDatabaseView, YjsDatabaseKey } from '@/application/types';
+import { DatabaseViewLayout, View, YDatabaseView, YjsDatabaseKey } from '@/application/types';
 import { ReactComponent as ChevronLeft } from '@/assets/icons/alt_arrow_left.svg';
 import { ReactComponent as ChevronRight } from '@/assets/icons/alt_arrow_right.svg';
 import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
@@ -18,8 +18,7 @@ import { Progress } from '@/components/ui/progress';
 import { TabLabel, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { AFScroller } from '@/components/_shared/scroller';
-import { ViewIcon } from '@/components/_shared/view-icon';
-import PageIcon from '@/components/_shared/view-icon/PageIcon';
+import DatabaseLayoutIcon from '@/components/database/components/tabs/DatabaseLayoutIcon';
 
 export interface DatabaseTabBarProps {
   viewIds: string[];
@@ -308,20 +307,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
                             }}
                             className={'flex items-center gap-1.5 overflow-hidden'}
                           >
-                            <PageIcon
-                              iconSize={16}
-                              view={
-                                folderView || {
-                                  layout:
-                                    databaseLayout === DatabaseViewLayout.Board
-                                      ? ViewLayout.Board
-                                      : databaseLayout === DatabaseViewLayout.Calendar
-                                      ? ViewLayout.Calendar
-                                      : ViewLayout.Grid,
-                                }
-                              }
-                              className={'h-5 w-5'}
-                            />
+                            <DatabaseLayoutIcon layout={databaseLayout} className={'h-5 w-5'} />
 
                             <Tooltip delayDuration={500}>
                               <TooltipTrigger asChild>
@@ -406,16 +392,40 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
                       void handleAddView(DatabaseViewLayout.Grid);
                     }}
                   >
-                    <ViewIcon layout={ViewLayout.Grid} size={'small'} />
-                    {t('grid.menuName')}
+                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Grid} />
+                    Table
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() => {
                       void handleAddView(DatabaseViewLayout.Board);
                     }}
                   >
-                    <ViewIcon layout={ViewLayout.Board} size={'small'} />
-                    {t('board.menuName')}
+                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Board} />
+                    Board
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void handleAddView(DatabaseViewLayout.Calendar);
+                    }}
+                  >
+                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Calendar} />
+                    Calendar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void handleAddView(DatabaseViewLayout.List);
+                    }}
+                  >
+                    <DatabaseLayoutIcon layout={DatabaseViewLayout.List} />
+                    List
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void handleAddView(DatabaseViewLayout.Gallery);
+                    }}
+                  >
+                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Gallery} />
+                    Gallery
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

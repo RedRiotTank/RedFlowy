@@ -22,6 +22,7 @@ import {
   SimpleTableData,
   VideoBlockData,
   ColumnNodeData,
+  ButtonBlockData,
 } from '@/application/types';
 import { HTMLAttributes } from 'react';
 import { Element } from 'slate';
@@ -176,6 +177,12 @@ export interface SubpageNode extends BlockNode {
   type: BlockType.SubpageBlock;
   blockId: string;
   data: SubpageNodeData;
+}
+
+export interface ButtonNode extends BlockNode {
+  type: BlockType.ButtonBlock;
+  blockId: string;
+  data: ButtonBlockData;
 }
 
 export interface ColumnsNode extends BlockNode {

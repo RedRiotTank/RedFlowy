@@ -9,8 +9,7 @@ import GridVirtualRow from '@/components/database/components/grid/grid-row/GridV
 import GridStickyHeader from '@/components/database/components/grid/grid-table/GridStickyHeader';
 import { useGridDnd } from '@/components/database/components/grid/grid-table/useGridDnd';
 import { PADDING_INLINE, useGridVirtualizer } from '@/components/database/components/grid/grid-table/useGridVirtualizer';
-import DatabaseStickyBottomOverlay from '@/components/database/components/sticky-overlay/DatabaseStickyBottomOverlay';
-import DatabaseStickyHorizontalScrollbar from '@/components/database/components/sticky-overlay/DatabaseStickyHorizontalScrollbar';
+import DatabaseHorizontalScrollbar from '@/components/database/components/sticky-overlay/DatabaseHorizontalScrollbar';
 import DatabaseStickyTopOverlay from '@/components/database/components/sticky-overlay/DatabaseStickyTopOverlay';
 import { useGridContext } from '@/components/database/grid/useGridContext';
 
@@ -32,11 +31,28 @@ function GridVirtualizer({ columns }: { columns: RenderColumn[] }) {
 
   const contextValue = useGridDnd(columns, virtualizer, columnVirtualizer);
   const bottomScrollbarRef = useRef<HTMLDivElement>(null);
-  const [isHover, setIsHover] = useState(false);
+  const [containerWidth, setContainerWidth] = useState(0);
   const stickyHeaderRef = useRef<HTMLDivElement>(null);
   const rowsHeightRef = useRef<Map<string, number>>(new Map());
   const [isScrolling, setIsScrolling] = useState(false);
   const { setShowStickyHeader } = useGridContext();
+
+  useEffect(() => {
+    const el = parentRef.current;
+
+    if (!el) return;
+
+    const updateWidth = () => {
+      setContainerWidth(el.clientWidth);
+    };
+
+    updateWidth();
+
+    const observer = new ResizeObserver(updateWidth);
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [parentRef]);
 
   const onResizeRow = useCallback(
     (id: string, maxCellHeight: number) => {
@@ -121,29 +137,40 @@ function GridVirtualizer({ columns }: { columns: RenderColumn[] }) {
 
   return (
     <GridDragContext.Provider value={contextValue}>
-      <div
-        onMouseEnter={() => setIsHover(true)}
-        onMouseLeave={() => setIsHover(false)}
-        ref={parentRef}
-        className={'appflowy-custom-scroller'}
-        style={{
-          overflowY: 'auto',
-          scrollBehavior: 'auto',
-        }}
-        onScroll={(e) => {
-          const scrollLeft = e.currentTarget.scrollLeft;
+      <div className={'flex w-full min-w-0 flex-col'}>
+        <DatabaseHorizontalScrollbar
+          ref={bottomScrollbarRef}
+          visible={Boolean(totalSize > 0 && containerWidth > 0 && totalSize > containerWidth + 1)}
+          totalSize={totalSize}
+          onScrollLeft={(scrollLeft) => {
+            parentRef.current?.scrollTo({
+              left: scrollLeft,
+              behavior: 'auto',
+            });
+          }}
+        />
+        <div
+          ref={parentRef}
+          className={'appflowy-custom-scroller redflowy-hidden-hscroll min-w-0'}
+          style={{
+            overflowY: 'auto',
+            overflowX: 'auto',
+            scrollBehavior: 'auto',
+            scrollbarWidth: 'none',
+          }}
+          onScroll={(e) => {
+            const scrollLeft = e.currentTarget.scrollLeft;
 
-          stickyHeaderRef.current?.scroll({
-            left: scrollLeft,
-            behavior: 'auto',
-          });
+            stickyHeaderRef.current?.scroll({
+              left: scrollLeft,
+              behavior: 'auto',
+            });
 
-          bottomScrollbarRef.current?.scroll({
-            left: scrollLeft,
-            behavior: 'auto',
-          });
-        }}
-      >
+            if (bottomScrollbarRef.current && Math.abs(bottomScrollbarRef.current.scrollLeft - scrollLeft) > 0.5) {
+              bottomScrollbarRef.current.scrollLeft = scrollLeft;
+            }
+          }}
+        >
         <div
           style={{
             height: virtualizer.getTotalSize(),
@@ -214,19 +241,7 @@ function GridVirtualizer({ columns }: { columns: RenderColumn[] }) {
           />
         </DatabaseStickyTopOverlay>
 
-        <DatabaseStickyBottomOverlay scrollElement={virtualizer.scrollElement}>
-          <DatabaseStickyHorizontalScrollbar
-            onScrollLeft={(scrollLeft) => {
-              parentRef.current?.scrollTo({
-                left: scrollLeft,
-                behavior: 'auto',
-              });
-            }}
-            ref={bottomScrollbarRef}
-            totalSize={totalSize}
-            visible={Boolean(isHover && totalSize)}
-          />
-        </DatabaseStickyBottomOverlay>
+        </div>
       </div>
     </GridDragContext.Provider>
   );

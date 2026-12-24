@@ -7,7 +7,7 @@ use markdown::{ParseOptions, to_mdast};
 use percent_encoding::percent_decode_str;
 
 use crate::notion::NotionExportContext;
-use crate::notion::file::{NotionFile, Resource, process_row_md_content};
+use crate::notion::file::{NotionDatabaseLayoutHint, NotionFile, Resource, process_row_md_content};
 use crate::notion::page::{ExternalLink, ExternalLinkType, ImportedRowDocument, NotionPage};
 use crate::util::parse_csv;
 
@@ -272,11 +272,17 @@ fn process_csv_dir(
     .flat_map(|row_document| row_document.page.children.clone())
     .collect::<Vec<_>>();
 
+  let layout_hint = csv_file_path
+    .file_stem()
+    .and_then(|s| s.to_str())
+    .and_then(NotionDatabaseLayoutHint::from_name)
+    .or_else(|| NotionDatabaseLayoutHint::from_name(&name));
   let notion_file = NotionFile::CSV {
     file_path: all_csv_file_path.clone(),
     size: file_size,
     resources,
     row_documents,
+    layout_hint,
   };
 
   let page = NotionPage {
@@ -417,11 +423,13 @@ fn process_csv_file(
   let file_path = path.to_path_buf();
   let (name, id) = name_and_id_from_path(path).ok()?;
   let file_size = get_file_size(&file_path).ok()?;
+  let layout_hint = NotionDatabaseLayoutHint::from_name(&name);
   let notion_file = NotionFile::CSV {
     file_path,
     size: file_size,
     resources,
     row_documents: vec![],
+    layout_hint,
   };
 
   Some(NotionPage {
@@ -753,6 +761,7 @@ fn notion_file_from_path(path: &Path, no_subpages: bool) -> Option<NotionFile> {
           size: file_size,
           resources: vec![],
           row_documents: vec![],
+          layout_hint: NotionDatabaseLayoutHint::from_name(file_name),
         })
       } else {
         Some(NotionFile::CSVPart {

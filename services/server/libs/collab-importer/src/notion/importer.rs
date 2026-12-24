@@ -1,6 +1,6 @@
 use crate::error::ImporterError;
 use crate::imported_collab::{ImportType, ImportedCollab, ImportedCollabInfo};
-use crate::notion::file::NotionFile;
+use crate::notion::file::{NotionDatabaseLayoutHint, NotionFile};
 use crate::notion::page::{CollabResource, NotionPage, build_imported_collab_recursively};
 use crate::notion::walk_dir::{file_name_from_path, process_entry, walk_sub_dir};
 use collab_folder::hierarchy_builder::{
@@ -296,7 +296,11 @@ async fn convert_notion_page_to_parent_child(
 ) -> ParentChildViews {
   let view_layout = match notion_page.notion_file {
     NotionFile::Empty => ViewLayout::Document,
-    NotionFile::CSV { .. } => ViewLayout::Grid,
+    NotionFile::CSV { layout_hint, .. } => match layout_hint {
+      Some(NotionDatabaseLayoutHint::Board) => ViewLayout::Board,
+      Some(NotionDatabaseLayoutHint::Calendar) => ViewLayout::Calendar,
+      _ => ViewLayout::Grid,
+    },
     NotionFile::CSVPart { .. } => ViewLayout::Grid,
     NotionFile::Markdown { .. } => ViewLayout::Document,
   };

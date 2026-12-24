@@ -67,8 +67,8 @@ export function useGridVirtualizer({ data, columns }: { columns: RenderColumn[];
     getScrollElement: () => parentRef.current,
     estimateSize: getColumnWidth,
     overscan: 5,
-    paddingStart: paddingStart || PADDING_INLINE,
-    paddingEnd: paddingEnd || PADDING_INLINE,
+    paddingStart: paddingStart ?? PADDING_INLINE,
+    paddingEnd: paddingEnd ?? PADDING_INLINE,
     getItemKey: (index) => columns[index].fieldId || columns[index].type,
   });
 

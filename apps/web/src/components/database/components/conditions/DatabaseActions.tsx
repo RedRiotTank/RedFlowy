@@ -18,8 +18,13 @@ export function DatabaseActions() {
   const conditionsContext = useConditionsContext();
   const { isDocumentBlock, navigateToView, iidIndex } = useDatabaseContext();
 
-  const showFilters = [DatabaseViewLayout.Grid, DatabaseViewLayout.Board].includes(layout);
-  const showSorts = [DatabaseViewLayout.Grid].includes(layout);
+  const showFilters = [
+    DatabaseViewLayout.Grid,
+    DatabaseViewLayout.Board,
+    DatabaseViewLayout.List,
+    DatabaseViewLayout.Gallery,
+  ].includes(layout);
+  const showSorts = [DatabaseViewLayout.Grid, DatabaseViewLayout.List, DatabaseViewLayout.Gallery].includes(layout);
 
   return (
     <div className='flex w-[120px] items-center justify-end gap-1.5'>

@@ -10,7 +10,6 @@ import { CustomEditor } from '@/application/slate-yjs/command';
 import { traverseBlock } from '@/application/slate-yjs/utils/convert';
 import { findSlateEntryByBlockId } from '@/application/slate-yjs/utils/editor';
 import { MentionType, UIVariant, View, ViewLayout, YjsEditorKey, YSharedRoot } from '@/application/types';
-import { ReactComponent as LinkArrowOverlay } from '@/assets/icons/link_arrow.svg';
 import { ReactComponent as ParagraphIcon } from '@/assets/icons/paragraph.svg';
 import { useEditorContext } from '@/components/editor/EditorContext';
 import { findView } from '@/components/_shared/outline/utils';
@@ -137,27 +136,19 @@ function MentionPage({
 
   const mentionIcon = useMemo(() => {
     if (pageId === currentViewId && blockId) {
-      return <ParagraphIcon className={'h-[1.25em] w-[1.25em] text-icon-primary opacity-70'} />;
+      return <ParagraphIcon className={'h-[1.5em] w-[1.5em] text-icon-primary opacity-70'} />;
     }
 
     return (
-      <>
-        <PageIcon
-          view={{
-            icon: icon,
-            layout: meta?.layout || ViewLayout.Document,
-          }}
-          className={'ml-0.5 flex h-[1.25em] w-[1.25em] items-center text-text-primary'}
-        />
-
-        {type === MentionType.PageRef && (
-          <span className={`absolute left-0 top-0 ml-0.5 `}>
-            <LinkArrowOverlay className={' link-arrow-overlay h-[1.25em] w-[1.25em]'} />
-          </span>
-        )}
-      </>
+      <PageIcon
+        view={{
+          icon: icon,
+          layout: meta?.layout || ViewLayout.Document,
+        }}
+        className={'flex h-[1.5em] w-[1.5em] items-center justify-center text-text-primary'}
+      />
     );
-  }, [blockId, currentViewId, icon, meta?.layout, pageId, type]);
+  }, [blockId, currentViewId, icon, meta?.layout, pageId]);
 
   const readOnly = useReadOnly() || editor.isElementReadOnly(text as unknown as Element);
 

@@ -371,18 +371,21 @@ span[data-slate-placeholder="true"]:not(.inline-block-content) {
 .mention-inline {
   height: inherit;
   overflow: hidden;
-  @apply inline-flex gap-1 relative truncate max-w-full;
+  @apply inline-flex items-center gap-1 relative truncate max-w-full rounded-[4px] px-1 -mx-1 transition-colors duration-150;
   text-underline-position: under;
   //text-underline-offset: 5px;
 
+  &:hover {
+    background-color: var(--fill-content-hover);
+  }
 
   .mention-icon {
-    @apply absolute top-1/2 transform -translate-y-1/2;
+    @apply relative flex shrink-0 items-center justify-center;
     font-size: 1em;
   }
 
   .mention-content {
-    @apply ml-[1.5em]  truncate max-w-full flex-1;
+    @apply truncate max-w-full flex-1;
   }
 
 }

@@ -1,6 +1,7 @@
 import { CONTAINER_BLOCK_TYPES, SOFT_BREAK_TYPES } from '@/application/slate-yjs/command/const';
 import { BlockData, BlockType, ColumnNodeData, YjsEditorKey } from '@/application/types';
 import { BulletedList } from '@/components/editor/components/blocks/bulleted-list';
+import { ButtonBlock } from '@/components/editor/components/blocks/button';
 import { Callout } from '@/components/editor/components/blocks/callout';
 import { CodeBlock } from '@/components/editor/components/blocks/code';
 import { Column, Columns } from '@/components/editor/components/blocks/columns';
@@ -160,6 +161,8 @@ export const Element = ({
         return Columns;
       case BlockType.ColumnBlock:
         return Column;
+      case BlockType.ButtonBlock:
+        return ButtonBlock;
       default:
         return BlockNotFound;
     }
