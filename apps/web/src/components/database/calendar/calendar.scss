@@ -127,3 +127,8 @@ html[thumbnail="true"] {
   font-size: 11px;
   color: var(--text-secondary);
 }
+
+.rbc-month-view .rbc-day-bg,
+.rbc-time-view .rbc-time-slot { cursor: pointer; }
+
+.rbc-selected-cell { background-color: var(--fill-list-active) !important; }

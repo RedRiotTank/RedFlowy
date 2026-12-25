@@ -3,9 +3,8 @@ import EventPaper from '@/components/database/components/calendar/event/EventPap
 import CardField from '@/components/database/components/field/CardField';
 import { RichTooltip } from '@/components/_shared/popover';
 import React from 'react';
-import { EventWrapperProps } from 'react-big-calendar';
 
-export function Event({ event }: EventWrapperProps<CalendarEvent>) {
+export function Event({ event }: { event: CalendarEvent }) {
   const { id } = event;
   const [rowId] = id.split(':');
   const showFields = useFieldsSelector();
@@ -14,7 +13,7 @@ export function Event({ event }: EventWrapperProps<CalendarEvent>) {
   const [open, setOpen] = React.useState(false);
 
   return (
-    <div className={'px-1 py-0.5'}>
+    <div className={'px-1 py-0.5'} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       <RichTooltip content={<EventPaper rowId={rowId} />} open={open} placement='right' onClose={() => setOpen(false)}>
         <div
           onClick={() => {

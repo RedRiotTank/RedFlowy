@@ -970,23 +970,45 @@ export function useCalendarLayoutSetting() {
     showWeekNumbers: true,
     showWeekends: true,
     layout: 0,
+    showTimeGrid: false,
+    addPageFieldIds: [],
+    addPageDefaultTitle: '',
   });
 
   useEffect(() => {
     const observerHandler = () => {
+      let addPageFieldIds: string[] = [];
+
+      try {
+        const raw = layoutSetting?.get(YjsDatabaseKey.add_page_field_ids);
+
+        if (raw) {
+          const parsed = JSON.parse(String(raw));
+
+          if (Array.isArray(parsed)) addPageFieldIds = parsed.filter((id) => typeof id === 'string');
+        }
+      } catch (e) {
+        addPageFieldIds = [];
+      }
+
       setSetting({
         fieldId: layoutSetting?.get(YjsDatabaseKey.field_id) as string,
         firstDayOfWeek: Number(layoutSetting?.get(YjsDatabaseKey.first_day_of_week)),
         showWeekNumbers: Boolean(layoutSetting?.get(YjsDatabaseKey.show_week_numbers)),
         showWeekends: Boolean(layoutSetting?.get(YjsDatabaseKey.show_weekends)),
         layout: Number(layoutSetting?.get(YjsDatabaseKey.layout_ty)),
+        showTimeGrid: Boolean(layoutSetting?.get(YjsDatabaseKey.show_time_grid)),
+        addPageFieldIds,
+        addPageDefaultTitle: String(layoutSetting?.get(YjsDatabaseKey.default_title) || ''),
       });
     };
 
     observerHandler();
     layoutSetting?.observe(observerHandler);
+    layoutSetting?.observeDeep(observerHandler);
     return () => {
       layoutSetting?.unobserve(observerHandler);
+      layoutSetting?.unobserveDeep(observerHandler);
     };
   }, [layoutSetting]);
 

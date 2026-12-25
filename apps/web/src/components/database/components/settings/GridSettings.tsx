@@ -1,6 +1,7 @@
 import { DatabaseViewLayout } from '@/application/types';
 import Layout from '@/components/database/components/settings/Layout';
 import Properties from '@/components/database/components/settings/Properties';
+import CalendarSettings from '@/components/database/components/settings/CalendarSettings';
 import {
   DropdownMenu,
   DropdownMenuContent, DropdownMenuTrigger, DropdownMenuGroup,
@@ -26,6 +27,7 @@ function GridSettings ({
       >
         <DropdownMenuGroup>
           <Properties />
+          <CalendarSettings />
           <Layout currentLayout={DatabaseViewLayout.Grid} />
         </DropdownMenuGroup>
       </DropdownMenuContent>

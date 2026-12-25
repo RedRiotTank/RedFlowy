@@ -68,6 +68,9 @@ export interface CalendarLayoutSetting {
   showWeekNumbers: boolean;
   showWeekends: boolean;
   layout: CalendarLayout;
+  showTimeGrid: boolean;
+  addPageFieldIds: string[];
+  addPageDefaultTitle: string;
 }
 
 export enum RowMetaKey {

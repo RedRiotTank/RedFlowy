@@ -381,6 +381,9 @@ export enum YjsDatabaseKey {
   show_week_numbers = 'show_week_numbers',
   show_weekends = 'show_weekends',
   layout_ty = 'layout_ty',
+  show_time_grid = 'show_time_grid',
+  add_page_field_ids = 'add_page_field_ids',
+  default_title = 'default_title',
   icon = 'icon',
   is_inline = 'is_inline',
   auto_fill = 'auto_fill',
@@ -617,7 +620,14 @@ export interface YDatabaseBoardLayoutSetting extends Y.Map<unknown> {
 export interface YDatabaseCalendarLayoutSetting extends Y.Map<unknown> {
   get(key: YjsDatabaseKey.first_day_of_week | YjsDatabaseKey.field_id | YjsDatabaseKey.layout_ty): string;
 
+  // eslint-disable-next-line @typescript-eslint/unified-signatures
   get(key: YjsDatabaseKey.show_week_numbers | YjsDatabaseKey.show_weekends): boolean;
+
+  // eslint-disable-next-line @typescript-eslint/unified-signatures
+  get(key: YjsDatabaseKey.show_time_grid): boolean | undefined;
+
+  // eslint-disable-next-line @typescript-eslint/unified-signatures
+  get(key: YjsDatabaseKey.add_page_field_ids | YjsDatabaseKey.default_title): string | undefined;
 }
 
 export interface YDatabaseGroup extends Y.Map<unknown> {

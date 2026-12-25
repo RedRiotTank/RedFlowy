@@ -1190,7 +1190,15 @@ export function useNewRowDispatch() {
       tailing = false,
     }: {
       beforeRowId?: string;
-      cellsData?: Record<FieldId, string>;
+      cellsData?: Record<
+        FieldId,
+        string | {
+          data: string;
+          include_time?: boolean;
+          end_timestamp?: string;
+          is_range?: boolean;
+        }
+      >;
       tailing?: boolean;
     }) => {
       if (!createRow) {
@@ -1257,16 +1265,31 @@ export function useNewRowDispatch() {
         }
 
         if (cellsData) {
-          Object.entries(cellsData).forEach(([fieldId, data]) => {
+          Object.entries(cellsData).forEach(([fieldId, rawData]) => {
             const cell = new Y.Map() as YDatabaseCell;
             const field = database.get(YjsDatabaseKey.fields)?.get(fieldId);
 
+            if (!field) return;
+
             const type = Number(field.get(YjsDatabaseKey.type));
+            const input = typeof rawData === 'string' ? { data: rawData } : rawData;
 
             cell.set(YjsDatabaseKey.created_at, String(dayjs().unix()));
             cell.set(YjsDatabaseKey.field_type, type);
 
-            cell.set(YjsDatabaseKey.data, data);
+            cell.set(YjsDatabaseKey.data, input.data);
+
+            if (input.include_time !== undefined) {
+              cell.set(YjsDatabaseKey.include_time, input.include_time);
+            }
+
+            if (input.end_timestamp !== undefined) {
+              cell.set(YjsDatabaseKey.end_timestamp, input.end_timestamp);
+            }
+
+            if (input.is_range !== undefined) {
+              cell.set(YjsDatabaseKey.is_range, input.is_range);
+            }
 
             cells.set(fieldId, cell);
           });
@@ -2019,6 +2042,9 @@ function generateCalendarLayoutSettings(fieldOrders: YDatabaseFieldOrders, datab
   layoutSetting.set(YjsDatabaseKey.show_week_numbers, true);
   layoutSetting.set(YjsDatabaseKey.show_weekends, true);
   layoutSetting.set(YjsDatabaseKey.layout_ty, 0);
+  layoutSetting.set(YjsDatabaseKey.show_time_grid, false);
+  layoutSetting.set(YjsDatabaseKey.add_page_field_ids, '[]');
+  layoutSetting.set(YjsDatabaseKey.default_title, '');
   layoutSettings.set('2', layoutSetting);
   return layoutSettings;
 }
@@ -2054,6 +2080,74 @@ export function useUpdateCalendarLayoutSettingDispatch() {
       );
     },
     [sharedRoot, view]
+  );
+}
+
+function ensureCalendarLayoutSetting(view: YDatabaseView) {
+  let layoutSettings = view.get(YjsDatabaseKey.layout_settings);
+
+  if (!layoutSettings) {
+    layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+    view.set(YjsDatabaseKey.layout_settings, layoutSettings);
+  }
+
+  let setting = layoutSettings.get('2');
+
+  if (!setting) {
+    setting = new Y.Map() as YDatabaseCalendarLayoutSetting;
+    layoutSettings.set('2', setting);
+  }
+
+  return setting;
+}
+
+function useUpdateCalendarSettingValueDispatch() {
+  const view = useDatabaseView();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (key: YjsDatabaseKey.show_time_grid | YjsDatabaseKey.add_page_field_ids | YjsDatabaseKey.default_title, value: boolean | string) => {
+      if (!view) return;
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            const setting = ensureCalendarLayoutSetting(view);
+
+            setting.set(key, value);
+          },
+        ],
+        'updateCalendarSettingValue'
+      );
+    },
+    [sharedRoot, view]
+  );
+}
+
+export function useUpdateCalendarShowTimeGridDispatch() {
+  const update = useUpdateCalendarSettingValueDispatch();
+
+  return useCallback(
+    (showTimeGrid: boolean) => update(YjsDatabaseKey.show_time_grid, showTimeGrid),
+    [update]
+  );
+}
+
+export function useUpdateCalendarAddPageFieldsDispatch() {
+  const update = useUpdateCalendarSettingValueDispatch();
+
+  return useCallback(
+    (fieldIds: string[]) => update(YjsDatabaseKey.add_page_field_ids, JSON.stringify(fieldIds)),
+    [update]
+  );
+}
+
+export function useUpdateCalendarDefaultTitleDispatch() {
+  const update = useUpdateCalendarSettingValueDispatch();
+
+  return useCallback(
+    (title: string) => update(YjsDatabaseKey.default_title, title),
+    [update]
   );
 }
 
