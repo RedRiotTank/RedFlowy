@@ -275,6 +275,11 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - Verified on the demo `Habit Tracker` database with only its Calendar view visible: May/June 2024 dated rows render as habit cards in Month and Week views, the Month/Week/Day dropdown persists, checkboxes toggle and persist, and the calendar week fits the available width without horizontal scroll. `Areas` Gallery renders compact two-column cards.
 
 
+18. **Editable Note row documents and configuration-aware Gallery cards (2026-12-25).**
+   - Fixed database row documents (Notion note pages) showing only the title/properties with an endless editor skeleton: the row-document existence check was called with the derived document id while the server resolves the deterministic document collab from the row id, so it always reported missing and recreated orphaned views; the web client now sends the row id. Creating an orphaned document also now clears the loading state in `finally`, so newly created row documents immediately show the editable body instead of staying on the skeleton forever. The Notion importer now creates a default empty document collab when a row's Markdown contains only its heading (e.g. an empty note), and trims row names when matching them to CSV rows.
+   - Made the Gallery database view configuration-aware: when only the primary Name field is visible in view settings it uses the compact two-column row cards (list-style gallery), and when a visible non-primary text (Rich Text) property is configured it switches to Notion-style note cards with a text preview body and a footer containing the row icon/cover thumbnail and title. Empty text values show the text property name as a grey placeholder. The gallery reacts to field visibility changes immediately, uses a dashed `+ New page` card in both modes, and does not expose internal field ids.
+
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

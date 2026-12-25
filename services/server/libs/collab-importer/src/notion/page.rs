@@ -142,7 +142,15 @@ impl NotionPage {
         let md_importer = MDImporter::new(None);
         let content = fs::read_to_string(file_path).await?;
         let (content, imported_buttons) = extract_notion_buttons(&content);
-        let mut document_data = md_importer.import(&self.view_id, content)?;
+        // Database row pages in Notion exports can contain only the H1 title
+        // (for example an empty "Nueva Nota"). Stripping the title leaves an
+        // empty markdown file; still create a default empty document collab so
+        // opening the row works and its body can be edited.
+        let mut document_data = if content.trim().is_empty() {
+          default_document_data(&self.view_id)
+        } else {
+          md_importer.import(&self.view_id, content)?
+        };
         apply_imported_buttons(&mut document_data, &imported_buttons);
         let mut document = Document::create(&self.view_id, document_data, default_client_id())?;
 
@@ -546,7 +554,7 @@ impl NotionPage {
           for row_cell in row_cells {
             for row_document in row_documents.iter_mut() {
               if let Some(text) = row_cell.text() {
-                if row_document.page.notion_name == text {
+                if row_document.page.notion_name.trim() == text.trim() {
                   row_document.set_row_document_id(&row_cell.row_id);
                   database
                     .update_row_meta(&row_cell.row_id, |meta| {

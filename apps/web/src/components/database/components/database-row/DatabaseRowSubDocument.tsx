@@ -81,8 +81,12 @@ export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
 
   const handleCreateDocument = useCallback(
     async (documentId: string) => {
-      if (!createOrphanedView || !documentId) return;
+      if (!createOrphanedView || !documentId) {
+        setLoading(false);
+        return;
+      }
       try {
+        setLoading(true);
         setDoc(null);
         await createOrphanedView({ document_id: documentId });
 
@@ -94,6 +98,8 @@ export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
         // eslint-disable-next-line
       } catch (e: any) {
         toast.error(e.message);
+      } finally {
+        setLoading(false);
       }
     },
     [createOrphanedView, loadView]
@@ -125,13 +131,15 @@ export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
 
     void (async () => {
       try {
-        await checkIfRowDocumentExists?.(documentId);
+        // The existence endpoint resolves the deterministic row-document collab
+        // from the row id, so pass rowId rather than the derived documentId.
+        await checkIfRowDocumentExists?.(rowId);
         void handleOpenDocument(documentId);
       } catch (e) {
         void handleCreateDocument(documentId);
       }
     })();
-  }, [handleOpenDocument, documentId, handleCreateDocument, checkIfRowDocumentExists]);
+  }, [handleOpenDocument, documentId, handleCreateDocument, checkIfRowDocumentExists, rowId]);
 
   const getMoreAIContext = useCallback(() => {
     return JSON.stringify(properties);

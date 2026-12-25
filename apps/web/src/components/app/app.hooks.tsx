@@ -104,7 +104,7 @@ export interface AppContextType {
   eventEmitter?: EventEmitter;
   getMentionUser?: (uuid: string) => Promise<MentionablePerson | undefined>;
   awarenessMap?: Record<string, Awareness>;
-  checkIfRowDocumentExists?: (databaseId: string, rowIds: string[]) => Promise<void>;
+  checkIfRowDocumentExists?: (rowId: string) => Promise<void>;
 }
 
 const isGuestSession = () => {
@@ -1294,12 +1294,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const checkIfRowDocumentExists = useCallback(
-    async (documentId: string) => {
+    async (rowId: string) => {
       if (!service || !currentWorkspaceId) {
         throw new Error('No service found');
       }
 
-      return service.checkIfCollabExists(currentWorkspaceId, documentId);
+      return service.checkIfCollabExists(currentWorkspaceId, rowId);
     },
     [service, currentWorkspaceId]
   );
