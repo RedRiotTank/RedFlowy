@@ -38,6 +38,12 @@ function DatabaseViews ({
     );
   }, [viewId, viewIds]);
 
+  useEffect(() => {
+    if (viewIds.length > 0 && !viewIds.includes(viewId)) {
+      onChangeView(viewIds[0]);
+    }
+  }, [onChangeView, viewId, viewIds]);
+
   const [conditionsExpanded, setConditionsExpanded] = useState<boolean>(false);
   const toggleExpanded = useCallback(() => {
     setConditionsExpanded((prev) => !prev);

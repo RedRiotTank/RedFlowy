@@ -2242,11 +2242,18 @@ export function useUpdateDatabaseView() {
 export function useDeleteView() {
   const database = useDatabase();
   const sharedRoot = useSharedRoot();
-  const { deletePage } = useDatabaseContext();
+  const { deletePage, iidIndex } = useDatabaseContext();
 
   return useCallback(
     async (viewId: string) => {
-      await deletePage?.(viewId);
+      // The database page's own folder view is also the inline database view.
+      // Deleting it must keep the page and the database alive, so hide the view
+      // from the tab bar instead of moving the whole page to trash.
+      const isPrimaryView = viewId === iidIndex;
+
+      if (!isPrimaryView) {
+        await deletePage?.(viewId);
+      }
 
       executeOperations(
         sharedRoot,
@@ -2258,13 +2265,17 @@ export function useDeleteView() {
               throw new Error(`View not found`);
             }
 
-            database.get(YjsDatabaseKey.views)?.delete(viewId);
+            if (isPrimaryView) {
+              view.set(YjsDatabaseKey.hidden, true);
+            } else {
+              database.get(YjsDatabaseKey.views)?.delete(viewId);
+            }
           },
         ],
-        'deleteView'
+        isPrimaryView ? 'hidePrimaryView' : 'deleteView'
       );
     },
-    [database, deletePage, sharedRoot]
+    [database, deletePage, iidIndex, sharedRoot]
   );
 }
 

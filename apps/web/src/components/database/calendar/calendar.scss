@@ -14,7 +14,7 @@ $today-highlight-bg: transparent;
 
 
 .rbc-date-cell, .rbc-header {
-  min-width: 97px;
+  min-width: 0;
   font-size: 14px;
 }
 
@@ -29,7 +29,7 @@ $today-highlight-bg: transparent;
 
 .rbc-calendar {
   height: fit-content;
-  @apply w-full overflow-x-scroll;
+  @apply w-full overflow-x-auto;
   @include mixin.scrollbar-style;
 
 }
@@ -41,7 +41,7 @@ $today-highlight-bg: transparent;
   .rbc-month-row {
     border: 1px solid var(--border-primary);
     border-top: none;
-    min-width: 1200px;
+    min-width: 100%;
     @apply max-sm:w-[600vw];
   }
 
@@ -59,7 +59,7 @@ $today-highlight-bg: transparent;
   top: 0;
   background: var(--bg-body);
   z-index: 50;
-  min-width: 1200px;
+  min-width: 100%;
 
   @apply max-sm:w-[600vw];
 

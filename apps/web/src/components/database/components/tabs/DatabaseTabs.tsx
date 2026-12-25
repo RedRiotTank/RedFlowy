@@ -131,7 +131,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
       return viewIds.filter((viewId) => {
         const databaseView = views?.get(viewId) as YDatabaseView | null;
 
-        return !!databaseView;
+        return databaseView && !databaseView.get(YjsDatabaseKey.hidden);
       });
     }, [viewIds, views]);
 
@@ -354,7 +354,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
                                   onOpenRenameModal={(viewId: string) => {
                                     setRenameViewId(viewId);
                                   }}
-                                  deleteDisabled={viewId === iidIndex && visibleViewIds.length > 1}
+                                  deleteDisabled={visibleViewIds.length <= 1}
                                   view={menuView}
                                   onUpdatedIcon={reloadView}
                                 />
@@ -463,10 +463,14 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
           onDeleted={() => {
             if (!meta) return;
 
+            const deletedId = deleteConfirmOpen;
+            const remaining = visibleViewIds.filter((id) => id !== deletedId);
+
             if (setSelectedViewId) {
-              setSelectedViewId(meta.view_id);
+              setSelectedViewId(remaining[0] || meta.view_id);
             }
 
+            setDeleteConfirmOpen(null);
             void reloadView();
           }}
         />

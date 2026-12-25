@@ -87,18 +87,23 @@ export function useDatabaseViewsSelector(_iidIndex: string, visibleViewIds?: str
           })
           .map(([key]) => key);
 
-      setViewIds(
-        viewsSorted.filter((id) => {
-          return !visibleViewIds || visibleViewIds.includes(id);
-        })
-      );
+      const allowed = viewsSorted.filter((id) => {
+        return !visibleViewIds || visibleViewIds.includes(id);
+      });
+      const visible = allowed.filter((id) => {
+        const view = views.get(id);
+
+        return !view?.get(YjsDatabaseKey.hidden);
+      });
+
+      setViewIds(visible.length > 0 ? visible : allowed);
     };
 
     observerEvent();
-    views.observe(observerEvent);
+    views.observeDeep(observerEvent);
 
     return () => {
-      views.unobserve(observerEvent);
+      views.unobserveDeep(observerEvent);
     };
   }, [views, visibleViewIds]);
 

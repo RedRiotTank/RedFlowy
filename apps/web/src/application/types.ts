@@ -385,6 +385,7 @@ export enum YjsDatabaseKey {
   is_inline = 'is_inline',
   auto_fill = 'auto_fill',
   language = 'language',
+  hidden = 'hidden',
 }
 
 export interface YDoc extends Y.Doc {
@@ -581,6 +582,8 @@ export interface YDatabaseView extends Y.Map<unknown> {
   get(key: YjsDatabaseKey.calculations): YDatabaseCalculations;
 
   get(key: YjsDatabaseKey.is_inline): boolean;
+
+  get(key: YjsDatabaseKey.hidden): boolean | undefined;
 }
 
 export type YDatabaseFieldOrders = Y.Array<{ id: FieldId }>; // [ { id: FieldId } ]
