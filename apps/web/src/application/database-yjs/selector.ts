@@ -39,7 +39,15 @@ import {
 } from '@/application/types';
 import { renderDate } from '@/utils/time';
 
-import { CalendarLayoutSetting, FieldType, FieldVisibility, Filter, RowMeta, SortCondition } from './database.type';
+import {
+  CalendarLayoutSetting,
+  FieldType,
+  FieldVisibility,
+  Filter,
+  GALLERY_TEXT_FIELD_ID,
+  RowMeta,
+  SortCondition,
+} from './database.type';
 
 export interface Column {
   fieldId: string;
@@ -48,6 +56,7 @@ export interface Column {
   wrap?: boolean;
   isPrimary: boolean;
   fieldType: FieldType;
+  fieldName: string;
 }
 
 export interface Row {
@@ -170,6 +179,7 @@ export function useFieldsSelector(visibilitys: FieldVisibility[] = defaultVisibl
             ) as FieldVisibility,
             wrap: setting?.get(YjsDatabaseKey.wrap) ?? true,
             fieldType: Number(field?.get(YjsDatabaseKey.type)) as FieldType,
+            fieldName: (field?.get(YjsDatabaseKey.name) as string) || '',
           };
         })
         .filter((column) => {
@@ -245,6 +255,32 @@ export function useFieldVisibility(fieldId: string) {
   }, [view, fieldId, fieldSettings, fieldSetting]);
 
   return visibility;
+}
+
+export function useGalleryTextVisible() {
+  const view = useDatabaseView();
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!view) return;
+
+    const observerEvent = () => {
+      const setting = view.get(YjsDatabaseKey.field_settings)?.get(GALLERY_TEXT_FIELD_ID);
+
+      setVisible(
+        Boolean(setting) &&
+          Number(setting.get(YjsDatabaseKey.visibility)) !== FieldVisibility.AlwaysHidden
+      );
+    };
+
+    observerEvent();
+    view.observeDeep(observerEvent);
+    return () => {
+      view.unobserveDeep(observerEvent);
+    };
+  }, [view]);
+
+  return visible;
 }
 
 export function useFieldWrap(fieldId: string) {
@@ -1083,7 +1119,7 @@ export const useFieldCellsSelector = (fieldId: string) => {
   };
 };
 
-export const usePropertiesSelector = (isFilterHidden?: boolean) => {
+export const usePropertiesSelector = (isFilterHidden?: boolean, includeGalleryText?: boolean) => {
   const database = useDatabase();
   const view = useDatabaseView();
 
@@ -1145,6 +1181,23 @@ export const usePropertiesSelector = (isFilterHidden?: boolean) => {
         }
       });
 
+      if (
+        includeGalleryText &&
+        Number(view?.get(YjsDatabaseKey.layout)) === DatabaseViewLayout.Gallery
+      ) {
+        const textSetting = fieldSettings?.get(GALLERY_TEXT_FIELD_ID);
+        const textVisible =
+          Boolean(textSetting) &&
+          Number(textSetting?.get(YjsDatabaseKey.visibility)) !== FieldVisibility.AlwaysHidden;
+
+        newProperties.unshift({
+          id: GALLERY_TEXT_FIELD_ID,
+          name: 'text',
+          visible: textVisible,
+          type: FieldType.RichText,
+        });
+      }
+
       setProperties(newProperties);
       setHiddenProperties(hiddenProperties);
     };
@@ -1154,13 +1207,15 @@ export const usePropertiesSelector = (isFilterHidden?: boolean) => {
     fields.observeDeep(observeEvent);
     fieldOrders.observeDeep(observeEvent);
     fieldSettings?.observeDeep(observeEvent);
+    view?.observeDeep(observeEvent);
 
     return () => {
       fields.unobserveDeep(observeEvent);
       fieldOrders.unobserveDeep(observeEvent);
       fieldSettings?.unobserveDeep(observeEvent);
+      view?.unobserveDeep(observeEvent);
     };
-  }, [fieldOrders, fieldSettings, fields, isFilterHidden]);
+  }, [fieldOrders, fieldSettings, fields, isFilterHidden, includeGalleryText, view]);
 
   return {
     properties,

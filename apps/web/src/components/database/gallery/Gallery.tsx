@@ -1,19 +1,20 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import * as Y from 'yjs';
 import { useTranslation } from 'react-i18next';
 
 import {
   FieldType,
-  parseSelectOptionCellData,
   useDatabaseContext,
   useFieldsSelector,
+  useGalleryTextVisible,
   useReadOnly,
   useRowMetaSelector,
   useRowOrdersSelector,
   useRowPrimaryContentSelector,
 } from '@/application/database-yjs';
 import { useNewRowDispatch } from '@/application/database-yjs/dispatch';
-import { useCellSelector, useFieldSelector } from '@/application/database-yjs/selector';
-import { FieldId, RowCoverType, RowId, YjsDatabaseKey } from '@/application/types';
+import { useCellSelector } from '@/application/database-yjs/selector';
+import { FieldId, RowCoverType, RowId, YDoc, YjsEditorKey } from '@/application/types';
 import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
 import { Cell } from '@/components/database/components/cell';
 import ImageRender from '@/components/_shared/image-render/ImageRender';
@@ -101,42 +102,174 @@ function GalleryTitle ({
   );
 }
 
-interface GalleryPreviewField {
-  fieldId: FieldId;
-  fieldType: FieldType;
-}
-
-function GalleryNotePreview ({
+function GalleryCompactField ({
   rowId,
-  field,
+  fieldId,
+  fieldType,
+  fieldName,
 }: {
   rowId: RowId;
-  field: GalleryPreviewField;
+  fieldId: FieldId;
+  fieldType: FieldType;
+  fieldName: string;
 }) {
-  const cell = useCellSelector({ rowId, fieldId: field.fieldId });
-  const { field: yField } = useFieldSelector(field.fieldId);
-  const fieldName = (yField?.get(YjsDatabaseKey.name) as string) || '';
+  const cell = useCellSelector({ rowId, fieldId });
+  const isEmpty = !cell || cell.data === undefined || cell.data === null || cell.data === '';
 
-  const text = useMemo(() => {
-    if (!cell || cell.data === undefined || cell.data === null || cell.data === '') {
+  if (fieldType !== FieldType.Checkbox && isEmpty) {
+    return null;
+  }
+
+  return (
+    <div className='flex min-w-0 max-w-full items-center gap-1.5 text-xs text-text-secondary'>
+      <span className='max-w-[120px] shrink-0 truncate text-text-tertiary'>{fieldName}</span>
+      <div className='min-w-0 [&_.text-cell]:!w-auto [&_.text-cell]:!text-xs [&_.text-cell]:!text-text-secondary'>
+        <Cell cell={cell} readOnly rowId={rowId} fieldId={fieldId} wrap={false} />
+      </div>
+    </div>
+  );
+}
+
+const previewDocPromises = new Map<string, Promise<YDoc | null>>();
+
+function getDocumentPreviewText (doc: YDoc) {
+  try {
+    const document = doc
+      .getMap(YjsEditorKey.data_section)
+      ?.get(YjsEditorKey.document) as Y.Map<unknown> | undefined;
+
+    if (!document) return '';
+
+    const blocks = document.get('blocks') as Y.Map<Y.Map<unknown>> | undefined;
+    const meta = document.get('meta') as Y.Map<unknown> | undefined;
+    const textMap = meta?.get('text_map') as Y.Map<unknown> | undefined;
+    const childrenMap = meta?.get('children_map') as Y.Map<unknown> | undefined;
+
+    if (!blocks || !textMap) return '';
+
+    const readText = (id: string) => {
+      const value = textMap.get(id);
+
+      if (typeof value === 'string') return value;
+      if (value && typeof (value as { toString?: () => string }).toString === 'function') {
+        const text = (value as { toString: () => string }).toString();
+
+        return text === '[object Object]' ? '' : text;
+      }
+
       return '';
+    };
+
+    const texts: string[] = [];
+    const collect = (blockId: string) => {
+      const block = blocks.get(blockId);
+
+      if (!block) return;
+
+      const ty = block.get('ty');
+      const externalId = block.get('external_id');
+
+      if (ty !== 'page' && typeof externalId === 'string' && externalId) {
+        const text = readText(externalId).trim();
+
+        if (text) texts.push(text);
+      }
+
+      const rawChildren = childrenMap?.get(blockId);
+      const children = Array.isArray(rawChildren)
+        ? rawChildren
+        : (rawChildren as { toJSON?: () => unknown } | undefined)?.toJSON?.();
+
+      if (Array.isArray(children)) {
+        children.forEach((childId) => collect(String(childId)));
+      }
+    };
+
+    let pageBlockId: string | undefined;
+
+    blocks.forEach((block, blockId) => {
+      if (block?.get('ty') === 'page') {
+        pageBlockId = blockId;
+      }
+    });
+
+    if (pageBlockId) {
+      collect(pageBlockId);
     }
 
-    if (
-      field.fieldType === FieldType.SingleSelect ||
-      field.fieldType === FieldType.MultiSelect
-    ) {
-      return yField ? parseSelectOptionCellData(yField, String(cell.data)) : String(cell.data);
+    if (texts.length === 0) {
+      textMap.forEach((value) => {
+        const raw = typeof value === 'string'
+          ? value
+          : (value as { toString?: () => string } | undefined)?.toString?.() || '';
+        const text = raw.trim();
+
+        if (text && text !== '[object Object]') texts.push(text);
+      });
     }
 
-    if (Array.isArray(cell.data)) {
-      return cell.data.join(', ');
+    return texts.join('\n').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+function useRowDocumentPreview (rowId: RowId) {
+  const meta = useRowMetaSelector(rowId);
+  const documentId = meta?.documentId;
+  const { loadView } = useDatabaseContext();
+  const [text, setText] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!documentId || !loadView) {
+      setText('');
+      return;
     }
 
-    return String(cell.data);
-  }, [cell, field.fieldType, yField]);
+    let disposed = false;
+    let doc: YDoc | null = null;
+    const update = () => {
+      if (doc && !disposed) {
+        setText(getDocumentPreviewText(doc));
+      }
+    };
 
-  const isEmpty = !text.trim();
+    setText(null);
+
+    let promise = previewDocPromises.get(documentId);
+
+    if (!promise) {
+      promise = loadView(documentId, true)
+        .then((loadedDoc) => (loadedDoc as YDoc) || null)
+        .catch(() => null);
+      previewDocPromises.set(documentId, promise);
+    }
+
+    void promise.then((loadedDoc) => {
+      if (disposed) return;
+      if (!loadedDoc) {
+        setText('');
+        return;
+      }
+
+      doc = loadedDoc;
+      update();
+      doc.on('update', update);
+    });
+
+    return () => {
+      disposed = true;
+      if (doc) doc.off('update', update);
+    };
+  }, [documentId, loadView]);
+
+  return text;
+}
+
+function GalleryNotePreview ({ rowId }: { rowId: RowId }) {
+  const { t } = useTranslation();
+  const text = useRowDocumentPreview(rowId);
+  const isEmpty = text === null || !text.trim();
 
   return (
     <div
@@ -145,7 +278,7 @@ function GalleryNotePreview ({
         isEmpty ? 'text-text-tertiary' : 'text-text-secondary'
       )}
     >
-      {isEmpty ? fieldName : text}
+      {isEmpty ? t('grid.row.textPlaceholder') : text}
     </div>
   );
 }
@@ -153,15 +286,21 @@ function GalleryNotePreview ({
 function GalleryCard ({
   rowId,
   primaryFieldId,
-  noteField,
+  secondaryFields,
+  noteLayout,
 }: {
   rowId: RowId;
   primaryFieldId?: FieldId;
-  noteField?: GalleryPreviewField | null;
+  secondaryFields: {
+    fieldId: FieldId;
+    fieldType: FieldType;
+    fieldName: string;
+  }[];
+  noteLayout: boolean;
 }) {
   const { navigateToRow } = useDatabaseContext();
 
-  if (noteField) {
+  if (noteLayout) {
     return (
       <div
         role='button'
@@ -177,7 +316,7 @@ function GalleryCard ({
         className='group flex h-[260px] min-w-0 cursor-pointer flex-col overflow-hidden rounded-400 border border-border-primary bg-background-primary text-left transition-colors hover:bg-fill-content-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-border-theme-thick'
       >
         <div className='flex-1 overflow-hidden px-4 py-3'>
-          <GalleryNotePreview rowId={rowId} field={noteField} />
+          <GalleryNotePreview rowId={rowId} />
         </div>
         <div className='flex min-h-[48px] shrink-0 items-center gap-2 border-t border-border-primary/70 bg-fill-content-hover/40 px-3 py-2'>
           <GalleryIcon compact rowId={rowId} primaryFieldId={primaryFieldId} />
@@ -199,10 +338,25 @@ function GalleryCard ({
           navigateToRow?.(rowId);
         }
       }}
-      className='group flex min-h-[52px] min-w-0 cursor-pointer items-center gap-2.5 rounded-300 border border-border-primary bg-background-primary px-2.5 py-1.5 text-left transition-colors hover:bg-fill-content-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-border-theme-thick'
+      className='group flex min-h-[52px] min-w-0 cursor-pointer flex-col justify-center gap-1 rounded-300 border border-border-primary bg-background-primary px-2.5 py-1.5 text-left transition-colors hover:bg-fill-content-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-border-theme-thick'
     >
-      <GalleryIcon rowId={rowId} primaryFieldId={primaryFieldId} />
-      {primaryFieldId && <GalleryTitle rowId={rowId} fieldId={primaryFieldId} />}
+      <div className='flex w-full min-w-0 items-center gap-2.5'>
+        <GalleryIcon rowId={rowId} primaryFieldId={primaryFieldId} />
+        {primaryFieldId && <GalleryTitle rowId={rowId} fieldId={primaryFieldId} />}
+      </div>
+      {secondaryFields.length > 0 && (
+        <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-[42px]'>
+          {secondaryFields.map((field) => (
+            <GalleryCompactField
+              key={field.fieldId}
+              rowId={rowId}
+              fieldId={field.fieldId}
+              fieldType={field.fieldType}
+              fieldName={field.fieldName}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -252,18 +406,17 @@ export function Gallery () {
   const readOnly = useReadOnly();
   const { onRendered } = useDatabaseContext();
   const onNewRow = useNewRowDispatch();
+  const noteLayout = useGalleryTextVisible();
 
   const primaryField = fields.find((field) => field.isPrimary) || fields[0];
   const primaryFieldId = primaryField?.fieldId;
-  const secondaryFields = fields.filter((field) => field.fieldId !== primaryFieldId);
-  const previewField = secondaryFields.find((field) => field.fieldType === FieldType.RichText);
-  const noteField: GalleryPreviewField | null = previewField
-    ? {
-        fieldId: previewField.fieldId,
-        fieldType: previewField.fieldType,
-      }
-    : null;
-  const noteLayout = Boolean(noteField);
+  const secondaryFields = fields
+    .filter((field) => field.fieldId !== primaryFieldId)
+    .map((field) => ({
+      fieldId: field.fieldId,
+      fieldType: field.fieldType,
+      fieldName: field.fieldName,
+    }));
 
   const handleNewRow = useCallback(() => {
     void onNewRow({}).then(() => onRendered?.());
@@ -284,7 +437,8 @@ export function Gallery () {
             key={row.id}
             rowId={row.id}
             primaryFieldId={primaryFieldId}
-            noteField={noteField}
+            secondaryFields={secondaryFields}
+            noteLayout={noteLayout}
           />
         ))}
         {!readOnly && <GalleryNewCard noteLayout={noteLayout} onClick={handleNewRow} />}

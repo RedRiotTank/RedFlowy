@@ -36,15 +36,18 @@ const draggingState: ItemState = { type: DragState.DRAGGING };
 
 function Property({
   property,
+  fixed,
 }: {
   property: {
     id: string;
+    name?: string;
     visible: boolean;
   };
+  fixed?: boolean;
 }) {
   const { registerProperty, instanceId } = usePropertyDragContext();
   const { field } = useFieldSelector(property.id);
-  const name = field?.get(YjsDatabaseKey.name);
+  const name = field?.get(YjsDatabaseKey.name) || property.name || '';
   const onHideProperty = useHidePropertyDispatch();
   const onShowProperty = useShowPropertyDispatch();
 
@@ -58,7 +61,7 @@ function Property({
     const element = innerRef.current;
     const dragHandle = dragHandleRef.current;
 
-    if (!element || !dragHandle || readOnly) return;
+    if (!element || !dragHandle || readOnly || fixed) return;
 
     const data = {
       instanceId,
@@ -111,7 +114,7 @@ function Property({
         },
       })
     );
-  }, [readOnly, instanceId, registerProperty, id]);
+  }, [readOnly, instanceId, registerProperty, id, fixed]);
 
   return (
     <DropdownMenuItem
@@ -127,7 +130,11 @@ function Property({
       className={cn('relative', state.type === DragState.DRAGGING && 'opacity-40')}
     >
       <div ref={dragHandleRef} className={'flex w-full items-center gap-[10px] overflow-hidden'}>
-        <DragIcon className={'!text-icon-secondary'} />
+        {fixed ? (
+          <span className={'w-5 shrink-0'} />
+        ) : (
+          <DragIcon className={'!text-icon-secondary'} />
+        )}
         <Tooltip delayDuration={1000}>
           <TooltipTrigger className={'w-full overflow-hidden text-left'}>
             <FieldDisplay className={'flex-1 gap-[10px]  truncate'} fieldId={property.id} />

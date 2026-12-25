@@ -1,4 +1,4 @@
-import { usePropertiesSelector } from '@/application/database-yjs';
+import { GALLERY_TEXT_FIELD_ID, usePropertiesSelector } from '@/application/database-yjs';
 import Property from '@/components/database/components/settings/Property';
 import {
   PropertyDragContext,
@@ -16,10 +16,12 @@ import { ReactComponent as Checklist } from '@/assets/icons/database/checklist.s
 
 function Properties () {
   const { t } = useTranslation();
-  const { properties } = usePropertiesSelector();
+  const { properties } = usePropertiesSelector(undefined, true);
+  const textProperty = properties.find((property) => property.id === GALLERY_TEXT_FIELD_ID);
+  const draggableProperties = properties.filter((property) => property.id !== GALLERY_TEXT_FIELD_ID);
 
   const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
-  const contextValue = usePropertyDragContextValue(properties, container);
+  const contextValue = usePropertyDragContextValue(draggableProperties, container);
 
   return (
     <DropdownMenuSub>
@@ -33,7 +35,14 @@ function Properties () {
           ref={setContainer}
         >
           <PropertyDragContext.Provider value={contextValue}>
-            {properties.map(property => (
+            {textProperty && (
+              <Property
+                key={textProperty.id}
+                property={textProperty}
+                fixed
+              />
+            )}
+            {draggableProperties.map(property => (
               <Property
                 key={property.id}
                 property={property}

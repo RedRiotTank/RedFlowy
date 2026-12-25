@@ -1,5 +1,8 @@
 import { FieldId, RowCoverType } from '@/application/types';
 
+// Reserved field-settings key for the Gallery view's virtual "text" (page content preview) toggle.
+export const GALLERY_TEXT_FIELD_ID = '__redflowy_gallery_text__';
+
 export enum FieldVisibility {
   AlwaysShown = 0,
   HideWhenEmpty = 1,

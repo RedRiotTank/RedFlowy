@@ -1607,10 +1607,15 @@ export function useShowPropertyDispatch() {
           () => {
             const fieldSettings = view?.get(YjsDatabaseKey.field_settings);
 
-            const setting = fieldSettings?.get(fieldId);
+            if (!fieldSettings) {
+              throw new Error(`Field settings not found`);
+            }
+
+            let setting = fieldSettings.get(fieldId);
 
             if (!setting) {
-              throw new Error(`Field not found`);
+              setting = new Y.Map() as YDatabaseFieldSetting;
+              fieldSettings.set(fieldId, setting);
             }
 
             setting.set(YjsDatabaseKey.visibility, FieldVisibility.AlwaysShown);
