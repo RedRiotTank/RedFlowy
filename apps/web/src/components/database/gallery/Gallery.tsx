@@ -194,10 +194,10 @@ function getDocumentPreviewText (doc: YDoc) {
     });
 
     if (pageBlockId) {
+      // Only traverse blocks reachable from the page so deleted blocks/text
+      // left behind in text_map are not shown in the preview.
       collect(pageBlockId);
-    }
-
-    if (texts.length === 0) {
+    } else if (texts.length === 0) {
       textMap.forEach((value) => {
         const raw = typeof value === 'string'
           ? value
