@@ -824,16 +824,57 @@ export interface CalendarEvent {
   start?: Date;
   end?: Date;
   id: string;
+  allDay?: boolean;
 }
 
 export function useCalendarEventsSelector() {
   const setting = useCalendarLayoutSetting();
-  const filedId = setting.fieldId;
+  const database = useDatabase();
+  const allFields = database?.get(YjsDatabaseKey.fields);
+  let filedId = setting.fieldId;
+  const configuredField = filedId ? allFields?.get(filedId) : undefined;
+  const configuredType = configuredField ? Number(configuredField.get(YjsDatabaseKey.type)) : undefined;
+
+  if (!configuredField || configuredType !== FieldType.DateTime) {
+    filedId = '';
+
+    for (const [id, field] of allFields?.entries() || []) {
+      if (Number(field.get(YjsDatabaseKey.type)) === FieldType.DateTime) {
+        filedId = id;
+        break;
+      }
+    }
+  }
+
   const { field } = useFieldSelector(filedId);
   const rowOrders = useRowOrdersSelector();
   const rows = useRowDocMap();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [emptyEvents, setEmptyEvents] = useState<CalendarEvent[]>([]);
+  const [cellsClock, setCellsClock] = useState(0);
+
+  useEffect(() => {
+    if (!rows) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleUpdate = () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        setCellsClock((prev) => prev + 1);
+      }, 80);
+    };
+    const observed = Object.values(rows).map((rowDoc) => {
+      const sharedRoot = rowDoc.getMap(YjsEditorKey.data_section);
+
+      sharedRoot.observeDeep(scheduleUpdate);
+      return sharedRoot;
+    });
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      observed.forEach((sharedRoot) => sharedRoot.unobserveDeep(scheduleUpdate));
+    };
+  }, [rows]);
 
   useEffect(() => {
     if (!field || !rowOrders || !rows) return;
@@ -872,12 +913,13 @@ export function useCalendarEventsSelector() {
         id: `${row.id}:${filedId}`,
         start: getDate(value.data),
         end: value.endTimestamp && value.isRange ? getDate(value.endTimestamp) : getDate(value.data),
+        allDay: !value.includeTime,
       });
     });
 
     setEvents(newEvents);
     setEmptyEvents(emptyEvents);
-  }, [field, rowOrders, rows, filedId]);
+  }, [cellsClock, field, rowOrders, rows, filedId]);
 
   return { events, emptyEvents };
 }

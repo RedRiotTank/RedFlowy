@@ -103,3 +103,27 @@ html[thumbnail="true"] {
     @apply text-text-secondary;
   }
 }
+.rbc-time-view {
+  max-height: calc(100vh - 230px);
+  min-height: 520px;
+}
+
+.rbc-time-content {
+  overflow-y: auto;
+}
+
+.rbc-time-view .rbc-event {
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+.rbc-time-view .rbc-event-content {
+  min-height: 0;
+}
+
+.rbc-time-header-gutter,
+.rbc-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+}

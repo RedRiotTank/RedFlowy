@@ -3,6 +3,8 @@ import { ReactComponent as DownArrow } from '@/assets/icons/alt_arrow_down.svg';
 import { ReactComponent as LeftArrow } from '@/assets/icons/alt_arrow_left.svg';
 import { ReactComponent as RightArrow } from '@/assets/icons/alt_arrow_right.svg';
 import NoDate from '@/components/database/components/calendar/toolbar/NoDate';
+import { Button as UIButton } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuItemTick, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@mui/material';
 import Button from '@mui/material/Button';
 import dayjs from 'dayjs';
@@ -15,15 +17,21 @@ interface ExtendedToolbarProps extends ToolbarProps<CalendarEvent, object> {
   emptyEvents: CalendarEvent[];
 }
 
-export function Toolbar({ onNavigate, date, emptyEvents }: ExtendedToolbarProps) {
-  const dateStr = useMemo(() => dayjs(date).format('MMM YYYY'), [date]);
+export function Toolbar({ onNavigate, onView, view, date, emptyEvents }: ExtendedToolbarProps) {
+  const dateStr = useMemo(() => dayjs(date).format(view === 'day' ? 'MMM D, YYYY' : 'MMM YYYY'), [date, view]);
   const { t } = useTranslation();
+  const viewLabels = {
+    month: t('calendar.navigation.views.month'),
+    week: t('calendar.navigation.views.week'),
+    day: t('calendar.navigation.views.day'),
+  } as const;
+  const viewLabel = view === 'week' ? viewLabels.week : view === 'day' ? viewLabels.day : viewLabels.month;
 
   return (
     <div className={'flex items-center justify-between overflow-x-auto overflow-y-hidden'}>
       <div className={'whitespace-nowrap text-sm font-medium'}>{dateStr}</div>
       <div className={'flex items-center justify-end gap-2 max-sm:gap-1'}>
-        <IconButton size={'small'} onClick={() => onNavigate('PREV')}>
+        <IconButton size={'small'} aria-label='Previous' onClick={() => onNavigate('PREV')}>
           <LeftArrow />
         </IconButton>
         <Button
@@ -35,20 +43,31 @@ export function Toolbar({ onNavigate, date, emptyEvents }: ExtendedToolbarProps)
         >
           {t('calendar.navigation.today')}
         </Button>
-        <IconButton size={'small'} onClick={() => onNavigate('NEXT')}>
+        <IconButton size={'small'} aria-label='Next' onClick={() => onNavigate('NEXT')}>
           <RightArrow />
         </IconButton>
-        <Button
-          size={'small'}
-          variant={'outlined'}
-          disabled
-          className={'rounded-md border-border-primary'}
-          color={'inherit'}
-          onClick={() => onNavigate('TODAY')}
-          endIcon={<DownArrow className={'h-3 w-3 text-text-secondary'} />}
-        >
-          {t('calendar.navigation.views.month')}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <UIButton
+              type='button'
+              aria-label='Calendar view'
+              size='sm'
+              variant='outline'
+              className='h-7 rounded-md border-border-primary px-2 text-xs font-normal text-text-primary'
+            >
+              <span>{viewLabel}</span>
+              <DownArrow className='h-3 w-3 text-text-secondary' />
+            </UIButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='z-[120] min-w-[120px]'>
+            {(['month', 'week', 'day'] as const).map((item) => (
+              <DropdownMenuItem key={item} onSelect={() => onView(item)}>
+                <span>{viewLabels[item]}</span>
+                {view === item && <DropdownMenuItemTick />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <NoDate emptyEvents={emptyEvents} />
       </div>
     </div>

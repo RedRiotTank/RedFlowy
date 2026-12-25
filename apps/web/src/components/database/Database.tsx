@@ -72,14 +72,23 @@ function Database(props: Database2Props) {
     const newRowMap: Record<RowId, YDoc> = {};
 
     if (!rowIds || !createRowDoc) return;
-    for (const id of rowIds) {
-      if (!id) {
-        continue;
-      }
 
-      const rowKey = `${doc.guid}_rows_${id}`;
+    const batchSize = 100;
 
-      newRowMap[id] = await createRowDoc(rowKey);
+    for (let index = 0; index < rowIds.length; index += batchSize) {
+      const batch = rowIds.slice(index, index + batchSize).filter(Boolean);
+      const docs = await Promise.all(
+        batch.map(async (id) => {
+          const rowKey = `${doc.guid}_rows_${id}`;
+          const rowDoc = await createRowDoc(rowKey);
+
+          return [id, rowDoc] as const;
+        })
+      );
+
+      docs.forEach(([id, rowDoc]) => {
+        newRowMap[id] = rowDoc;
+      });
     }
 
     setRowDocMap(newRowMap);
@@ -92,11 +101,6 @@ function Database(props: Database2Props) {
   useEffect(() => {
     void debounceUpdateRowMap();
   }, [debounceUpdateRowMap]);
-
-  useEffect(() => {
-    console.log('Database.tsx: database', database?.toJSON());
-    console.log('Database.tsx: rowDocMap', rowDocMap);
-  }, [rowDocMap, database]);
 
   const createNewRowDoc = useCallback(
     async (rowKey: string) => {
@@ -153,8 +157,6 @@ function Database(props: Database2Props) {
           setOpenModalViewId(viewId);
           setOpenModalRowDatabaseDoc(viewDoc);
           const database = viewDoc.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.database) as YDatabase;
-
-          console.log('======', database.toJSON());
 
           const rowDoc = await createRowDoc?.(`${viewDoc.guid}_rows_${rowId}`);
 

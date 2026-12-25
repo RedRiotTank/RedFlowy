@@ -1,8 +1,16 @@
 import { useMemo, useRef } from 'react';
 
-import { RowMetaKey, useDatabaseContext, useRowMetaSelector } from '@/application/database-yjs';
+import {
+  FieldType,
+  parseSelectOptionCellData,
+  RowMetaKey,
+  useDatabaseContext,
+  useFieldSelector,
+  useRowMetaSelector,
+} from '@/application/database-yjs';
 import { CellProps, TextCell as CellType } from '@/application/database-yjs/cell.type';
 import { useUpdateRowMetaDispatch } from '@/application/database-yjs/dispatch';
+import { YjsDatabaseKey } from '@/application/types';
 import { ReactComponent as DocumentSvg } from '@/assets/icons/doc.svg';
 import { TextCell } from '@/components/database/components/cell/text';
 import { Button } from '@/components/ui/button';
@@ -15,6 +23,20 @@ export function PrimaryCell(props: CellProps<CellType>) {
   const { rowId, readOnly } = props;
   const ref = useRef<HTMLDivElement>(null);
   const meta = useRowMetaSelector(rowId);
+  const { field } = useFieldSelector(props.fieldId);
+  const resolvedCell = useMemo(() => {
+    if (!props.cell || !field) return props.cell;
+    const fieldType = Number(field.get(YjsDatabaseKey.type)) as FieldType;
+
+    if (fieldType === FieldType.SingleSelect || fieldType === FieldType.MultiSelect) {
+      return {
+        ...props.cell,
+        data: parseSelectOptionCellData(field, String(props.cell.data || '')),
+      };
+    }
+
+    return props.cell;
+  }, [field, props.cell]);
   const navigateToRow = useDatabaseContext().navigateToRow;
 
   const hasDocument = meta?.isEmptyDocument === false;
@@ -69,7 +91,7 @@ export function PrimaryCell(props: CellProps<CellType>) {
       </CustomIconPopover>
 
       <div className={'flex flex-1 items-center overflow-x-hidden'}>
-        <TextCell {...props} />
+        <TextCell {...props} cell={resolvedCell} />
       </div>
     </div>
   );

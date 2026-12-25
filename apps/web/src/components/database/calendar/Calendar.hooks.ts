@@ -37,5 +37,6 @@ export function useCalendarSetup() {
     dayPropGetter,
     events,
     emptyEvents,
+    layoutSetting,
   };
 }

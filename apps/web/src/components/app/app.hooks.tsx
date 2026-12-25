@@ -6,6 +6,7 @@ import React, { createContext, Suspense, useCallback, useContext, useEffect, use
 import { useNavigate, useParams } from 'react-router-dom';
 import { validate as uuidValidate } from 'uuid';
 import { Awareness } from 'y-protocols/awareness';
+import * as Y from 'yjs';
 
 import { APP_EVENTS } from '@/application/constants';
 import { FieldType } from '@/application/database-yjs';
@@ -480,13 +481,47 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         doc.guid = rowId;
-        const syncContext = registerSyncContext({
-          doc,
-          collabType: Types.DatabaseRow,
-        });
+        const rowDoc = doc as Y.Doc & {
+          __redflowyRowSyncAttached?: boolean;
+          __redflowyRowSyncRegistered?: boolean;
+        };
+
+        // Large imported databases can have hundreds or thousands of rows.
+        // Registering every row with the websocket immediately makes the
+        // server load every row collab on page open. Keep the REST snapshot in
+        // memory and only start row collab sync when the row is first edited.
+        if (!rowDoc.__redflowyRowSyncAttached) {
+          rowDoc.__redflowyRowSyncAttached = true;
+          const onLocalUpdate = (_update: Uint8Array, origin: unknown) => {
+            if (origin === 'remote' || rowDoc.__redflowyRowSyncRegistered) return;
+
+            rowDoc.__redflowyRowSyncRegistered = true;
+            rowDoc.off('update', onLocalUpdate);
+            const syncContext = registerSyncContext({
+              doc: rowDoc,
+              collabType: Types.DatabaseRow,
+            });
+
+            // Push the current state (including the edit that triggered this)
+            // so the server persists it even though the doc was loaded from
+            // the page-view snapshot rather than a collab sync.
+            syncContext.emit({
+              collabMessage: {
+                objectId: rowDoc.guid,
+                collabType: Types.DatabaseRow,
+                update: {
+                  flags: 0,
+                  payload: Y.encodeStateAsUpdate(rowDoc),
+                },
+              },
+            });
+          };
+
+          rowDoc.on('update', onLocalUpdate);
+        }
 
         createdRowKeys.current.push(rowKey);
-        return syncContext.doc;
+        return rowDoc;
       } catch (e) {
         return Promise.reject(e);
       }

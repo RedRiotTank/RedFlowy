@@ -1,3 +1,5 @@
+import * as Y from 'yjs';
+
 import { closeCollabDB, db, openCollabDB } from '@/application/db';
 import { Fetcher, StrategyType } from '@/application/services/js-services/cache/types';
 import {
@@ -272,24 +274,20 @@ export async function getPageDoc<T extends {
 }
 
 async function updateRows (collab: YDoc, rows: Record<RowId, number[]>) {
-  const bulkData = [];
+  const entries = Object.entries(rows);
+  // Row collab keys use the database id (not the page/view id). The page doc
+  // guid can still be the view id at this point, so resolve the database id
+  // from the applied database document first to keep row keys consistent with
+  // Database.tsx's `${doc.guid}_rows_${rowId}` lookup.
+  const database = collab.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.database);
+  const databaseId = (database?.get('id') as string | undefined) || collab.guid;
 
-  for (const [key, value] of Object.entries(rows)) {
-    const rowKey = `${collab.guid}_rows_${key}`;
+  for (const [key, value] of entries) {
+    const rowKey = `${databaseId}_rows_${key}`;
     const doc = await createRowDoc(rowKey);
 
-    const dbRow = await db.rows.get(key);
-
     applyYDoc(doc, new Uint8Array(value));
-
-    bulkData.push({
-      row_id: key,
-      version: (dbRow?.version || 0) + 1,
-      row_key: rowKey,
-    });
   }
-
-  await db.rows.bulkPut(bulkData);
 }
 
 export async function revalidateView<
@@ -300,11 +298,11 @@ export async function revalidateView<
   try {
     const { data, rows } = await fetcher();
 
+    applyYDoc(collab, data);
+
     if (rows) {
       await updateRows(collab, rows);
     }
-
-    applyYDoc(collab, data);
   } catch (e) {
     return Promise.reject(e);
   }
@@ -409,7 +407,14 @@ export async function createRowDoc (rowKey: string) {
     return rowDocs.get(rowKey) as YDoc;
   }
 
-  const doc = await openCollabDB(rowKey);
+  // Database row documents are snapshotted with the page-view response and
+  // kept in sync over the collaboration socket. Opening a separate
+  // IndexedDB-backed Y.Doc for every row makes large imported databases take
+  // tens of seconds before the first row can render, so keep row docs in
+  // memory and persist edits through the server collab sync instead.
+  const doc = new Y.Doc({
+    guid: rowKey,
+  }) as YDoc;
 
   rowDocs.set(rowKey, doc);
 

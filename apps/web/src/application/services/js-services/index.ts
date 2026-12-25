@@ -16,6 +16,7 @@ import {
   hasCollabCache,
   hasViewMetaCache,
   revalidateUser,
+  revalidateView,
 } from '@/application/services/js-services/cache';
 import { StrategyType } from '@/application/services/js-services/cache/types';
 import {
@@ -527,26 +528,30 @@ export class AFClientService implements AFService {
 
     const isLoaded = this.viewLoaded.has(name);
 
-    const { doc } = await getPageDoc(
-      async () => {
-        try {
-          return await fetchPageCollab(workspaceId, viewId);
-          // eslint-disable-next-line
-        } catch (e: any) {
-          console.error(e);
+    const fetcher = async () => {
+      try {
+        return await fetchPageCollab(workspaceId, viewId);
+        // eslint-disable-next-line
+      } catch (e: any) {
+        console.error(e);
 
-          errorCallback?.(e);
-          void (async () => {
-            this.viewLoaded.delete(name);
-            void deleteView(name);
-          })();
+        errorCallback?.(e);
+        void (async () => {
+          this.viewLoaded.delete(name);
+          void deleteView(name);
+        })();
 
-          return Promise.reject(e);
-        }
-      },
-      name,
-      StrategyType.CACHE_ONLY
+        return Promise.reject(e);
+      }
+    };
+    const { doc } = await getPageDoc(fetcher, name, StrategyType.CACHE_ONLY);
+    const isDatabaseView = Boolean(
+      doc.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.database)
     );
+
+    if (!hasCollabCache(doc) || isDatabaseView) {
+      await revalidateView(fetcher, doc);
+    }
 
     if (!isLoaded) {
       this.viewLoaded.add(name);

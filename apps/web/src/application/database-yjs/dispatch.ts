@@ -20,6 +20,7 @@ import {
 import {
   AITranslateLanguage,
   CalculationType,
+  CalendarLayout,
   DateGroupCondition,
   FieldType,
   FieldVisibility,
@@ -2015,6 +2016,40 @@ function generateCalendarLayoutSettings(fieldOrders: YDatabaseFieldOrders, datab
   layoutSetting.set(YjsDatabaseKey.layout_ty, 0);
   layoutSettings.set('2', layoutSetting);
   return layoutSettings;
+}
+
+export function useUpdateCalendarLayoutSettingDispatch() {
+  const view = useDatabaseView();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (layout: CalendarLayout) => {
+      if (!view) return;
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            let layoutSettings = view.get(YjsDatabaseKey.layout_settings);
+
+            if (!layoutSettings) {
+              layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+              view.set(YjsDatabaseKey.layout_settings, layoutSettings);
+            }
+            let setting = layoutSettings.get('2');
+
+            if (!setting) {
+              setting = new Y.Map() as YDatabaseCalendarLayoutSetting;
+              layoutSettings.set('2', setting);
+            }
+
+            setting.set(YjsDatabaseKey.layout_ty, layout);
+          },
+        ],
+        'updateCalendarLayoutSetting'
+      );
+    },
+    [sharedRoot, view]
+  );
 }
 
 function generateBoardGroup(database: YDatabase, fieldOrders: YDatabaseFieldOrders) {
