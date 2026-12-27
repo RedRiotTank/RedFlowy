@@ -1,7 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import { usePrimaryFieldId, usePropertiesSelector, useReadOnly } from '@/application/database-yjs';
+import {
+  useDatabaseView,
+  usePrimaryFieldId,
+  usePropertiesSelector,
+  useReadOnly,
+} from '@/application/database-yjs';
 import { useReorderColumnDispatch } from '@/application/database-yjs/dispatch';
+import { DatabaseViewLayout, YjsDatabaseKey } from '@/application/types';
 import RowNewProperty from '@/components/database/components/database-row/RowNewProperty';
 import RowProperty from '@/components/database/components/database-row/RowProperty';
 import RowSwitchFieldsHidden from '@/components/database/components/database-row/RowSwitchFieldsHidden';
@@ -19,6 +25,8 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
     return properties.filter((column) => column.id !== primaryFieldId);
   }, [properties, primaryFieldId]);
   const readOnly = useReadOnly();
+  const view = useDatabaseView();
+  const isCalendarView = Number(view?.get(YjsDatabaseKey.layout)) === DatabaseViewLayout.Calendar;
 
   const dragData = useMemo(() => {
     return fields.map((field) => ({ id: field.id }));
@@ -65,6 +73,10 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
     reorderAction: onReorder,
     container,
   });
+
+  if (isCalendarView) {
+    return null;
+  }
 
   return (
     <DragContext.Provider value={dragContentValue}>

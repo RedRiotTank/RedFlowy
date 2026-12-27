@@ -68,6 +68,7 @@ export interface CalendarDocumentTemplate {
   name?: string;
   defaultForAllDays?: boolean;
   showProgress?: boolean;
+  previewFieldIds?: string[];
 }
 
 export interface CalendarPageTemplate {
@@ -110,6 +111,8 @@ export interface RowMeta {
   } | null;
   icon: string;
   isEmptyDocument: boolean;
+  calendarTemplatePageId?: string;
+  calendarEntry?: boolean;
 }
 
 export enum AITranslateLanguage {

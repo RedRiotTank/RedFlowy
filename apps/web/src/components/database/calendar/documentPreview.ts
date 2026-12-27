@@ -2,7 +2,13 @@ import * as Y from 'yjs';
 
 import { RowMetaKey } from '@/application/database-yjs/database.type';
 import { getMetaIdMap } from '@/application/database-yjs/row_meta';
-import { YDoc, YjsEditorKey } from '@/application/types';
+import {
+  createBlock,
+  getChildrenArray,
+  getText,
+  updateBlockParent,
+} from '@/application/slate-yjs/utils/yjs';
+import { BlockType, YBlock, YDoc, YjsEditorKey, YSharedRoot } from '@/application/types';
 
 export const CALENDAR_TEMPLATE_PAGE_META_KEY = 'calendar_template_page_id';
 
@@ -255,6 +261,133 @@ export function copyDocumentContent(
     return true;
   } catch (e) {
     console.error('Failed to copy template document', e);
+    return false;
+  }
+}
+
+
+export function appendDocumentTodo(doc: YDoc, text: string, checked = false) {
+  try {
+    const sharedRoot = doc.getMap(YjsEditorKey.data_section) as YSharedRoot;
+    const document = getDocumentMap(doc);
+
+    if (!document) return '';
+
+    const pageId = document.get(YjsEditorKey.page_id) as string;
+    const blocks = document.get(YjsEditorKey.blocks) as Y.Map<Y.Map<unknown>> | undefined;
+    const pageBlock = blocks?.get(pageId);
+
+    if (!pageId || !pageBlock) return '';
+
+    let blockId = '';
+
+    doc.transact(() => {
+      const block = createBlock(sharedRoot, {
+        ty: BlockType.TodoListBlock,
+        data: { checked },
+      });
+
+      blockId = String(block.get(YjsEditorKey.block_id) || '');
+      const parentChildren = getChildrenArray(
+        String(pageBlock.get(YjsEditorKey.block_children) || pageId),
+        sharedRoot
+      );
+
+      updateBlockParent(sharedRoot, block, pageBlock as unknown as YBlock, parentChildren?.length || 0);
+
+      const textId = block.get(YjsEditorKey.block_external_id) as string;
+      const yText = getText(textId, sharedRoot);
+
+      if (yText && text) {
+        yText.insert(0, text);
+      }
+    });
+
+    return blockId;
+  } catch (e) {
+    console.error('Failed to add checkbox to template document', e);
+    return '';
+  }
+}
+
+export function removeDocumentTodo(doc: YDoc, blockId: string) {
+  try {
+    const document = getDocumentMap(doc);
+
+    if (!document) return false;
+
+    const blocks = document.get(YjsEditorKey.blocks) as Y.Map<Y.Map<unknown>> | undefined;
+    const meta = document.get(YjsEditorKey.meta) as Y.Map<unknown> | undefined;
+    const childrenMap = meta?.get('children_map') as Y.Map<unknown> | undefined;
+    const textMap = meta?.get('text_map') as Y.Map<unknown> | undefined;
+    const block = blocks?.get(blockId);
+
+    if (!blocks || !meta || !childrenMap || !textMap || !block) return false;
+
+    doc.transact(() => {
+      const parentId = String(block.get(YjsEditorKey.block_parent) || '');
+      const parent = blocks.get(parentId);
+      const parentChildrenKey = parent ? String(parent.get(YjsEditorKey.block_children) || '') : '';
+      const parentChildren = parentChildrenKey ? childrenMap.get(parentChildrenKey) : undefined;
+
+      if (parentChildren instanceof Y.Array) {
+        const index = parentChildren.toArray().indexOf(blockId);
+
+        if (index >= 0) {
+          parentChildren.delete(index, 1);
+        }
+      }
+
+      const childKey = String(block.get(YjsEditorKey.block_children) || '');
+      const externalId = block.get(YjsEditorKey.block_external_id);
+
+      blocks.delete(blockId);
+      if (childKey) childrenMap.delete(childKey);
+      childrenMap.delete(blockId);
+      if (typeof externalId === 'string') textMap.delete(externalId);
+    });
+
+    return true;
+  } catch (e) {
+    console.error('Failed to remove checkbox from template document', e);
+    return false;
+  }
+}
+
+export function updateDocumentTodoText(doc: YDoc, blockId: string, text: string) {
+  try {
+    const document = getDocumentMap(doc);
+
+    if (!document) return false;
+
+    const blocks = document.get(YjsEditorKey.blocks) as Y.Map<Y.Map<unknown>> | undefined;
+    const meta = document.get(YjsEditorKey.meta) as Y.Map<unknown> | undefined;
+    const textMap = meta?.get('text_map') as Y.Map<unknown> | undefined;
+    const block = blocks?.get(blockId);
+
+    if (!blocks || !meta || !textMap || !block) return false;
+
+    const externalId = block.get(YjsEditorKey.block_external_id);
+
+    if (typeof externalId !== 'string') return false;
+
+    doc.transact(() => {
+      let yText = textMap.get(externalId);
+
+      if (!(yText instanceof Y.Text)) {
+        yText = new Y.Text();
+        textMap.set(externalId, yText);
+      }
+
+      const target = yText as Y.Text;
+
+      if (target.length > 0) target.delete(0, target.length);
+      if (text) target.insert(0, text);
+    });
+
+    return true;
+  } catch (e) {
+    console.error('Failed to update checkbox text', e);
     return false;
   }
 }

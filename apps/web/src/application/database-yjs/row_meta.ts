@@ -76,11 +76,15 @@ export function getMetaJSON(rowId: string, meta: Y.Map<unknown>) {
   }
 
   const isEmptyDocument = metaJson[isEmptyDocumentKey] as boolean;
+  const calendarTemplatePageId = metaJson.calendar_template_page_id as string | undefined;
+  const calendarEntry = Boolean(metaJson.calendar_entry);
 
   return {
     documentId,
     cover: cover,
     icon: icon,
     isEmptyDocument: isEmptyDocument,
+    calendarTemplatePageId,
+    calendarEntry,
   };
 }

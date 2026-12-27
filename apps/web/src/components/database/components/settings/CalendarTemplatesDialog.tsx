@@ -1,17 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import * as Y from 'yjs';
 
 import {
   CalendarDocumentTemplate,
   useCalendarLayoutSetting,
   useDatabaseContext,
+  usePrimaryFieldId,
+  usePropertiesSelector,
 } from '@/application/database-yjs';
 import { useUpdateCalendarDocumentTemplatesDispatch } from '@/application/database-yjs/dispatch';
-import { View, ViewLayout } from '@/application/types';
+import { View, ViewLayout, YDoc } from '@/application/types';
 import { ReactComponent as DeleteIcon } from '@/assets/icons/delete.svg';
 import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
 import { useAppHandlers, useAppOutline } from '@/components/app/app.hooks';
 import { findView } from '@/components/_shared/outline/utils';
+import {
+  appendDocumentTodo,
+  extractDocumentPreview,
+  removeDocumentTodo,
+  toggleDocumentTodo,
+  updateDocumentTodoText,
+} from '@/components/database/calendar/documentPreview';
+import FieldDisplay from '@/components/database/components/field/FieldDisplay';
 import { Button } from '@/components/ui/button';
 
 function makeTemplateId() {
@@ -20,6 +31,131 @@ function makeTemplateId() {
 
 function flattenViews(views: View[]): View[] {
   return views.flatMap((view) => [view, ...flattenViews(view.children || [])]);
+}
+
+function useTemplateDocument(pageId: string) {
+  const { loadView } = useDatabaseContext();
+  const [doc, setDoc] = useState<YDoc | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    let loadedDoc: YDoc | null = null;
+    const onUpdate = () => setVersion((prev) => prev + 1);
+
+    setDoc(null);
+
+    if (!pageId || !loadView) return;
+
+    const run = async () => {
+      try {
+        const loaded = (await loadView(pageId, false)) as YDoc | null;
+
+        if (!loaded) return;
+
+        if (cancelled) return;
+
+        loadedDoc = loaded;
+        setDoc(loaded);
+        setVersion((prev) => prev + 1);
+        loaded.on('update', onUpdate);
+      } catch (e) {
+        if (!cancelled) setDoc(null);
+      }
+    };
+
+    void run();
+
+    return () => {
+      cancelled = true;
+      if (loadedDoc) loadedDoc.off('update', onUpdate);
+    };
+  }, [loadView, pageId]);
+
+  return { doc, version };
+}
+
+function TemplateChecklistEditor({ pageId }: { pageId: string }) {
+  const { doc, version } = useTemplateDocument(pageId);
+  const [draft, setDraft] = useState('');
+
+  const todos = useMemo(() => {
+    void version;
+    return extractDocumentPreview(doc).blocks.filter((block) => block.type === 'todo_list');
+  }, [doc, version]);
+
+  const handleAdd = () => {
+    const text = draft.trim();
+
+    if (!doc || !text) return;
+    appendDocumentTodo(doc, text, false);
+    setDraft('');
+  };
+
+  return (
+    <div className='ml-9 rounded-300 border border-border-primary bg-background-primary p-2.5'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <div className='text-xs font-medium text-text-primary'>Checkbox items</div>
+        <div className='text-[11px] text-text-tertiary'>Saved as checkboxes in the template page</div>
+      </div>
+
+      <div className='mt-2 flex items-center gap-2'>
+        <input
+          aria-label='New checkbox label'
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              handleAdd();
+            }
+          }}
+          placeholder='Add a checkbox, e.g. Deporte'
+          className='h-8 min-w-0 flex-1 rounded-300 border border-border-primary bg-background-primary px-2 text-sm text-text-primary outline-none focus:border-border-theme-thick'
+        />
+        <Button size='sm' disabled={!doc || !draft.trim()} onClick={handleAdd}>
+          <PlusIcon className='h-4 w-4' />
+          Add checkbox
+        </Button>
+      </div>
+
+      {!doc ? (
+        <div className='mt-2 text-xs text-text-tertiary'>Loading page content...</div>
+      ) : todos.length === 0 ? (
+        <div className='mt-2 text-xs text-text-tertiary'>
+          No checkboxes yet. Add one above, or open the page to write paragraphs and headings.
+        </div>
+      ) : (
+        <div className='mt-2 flex flex-col gap-1.5'>
+          {todos.map((block) => (
+            <div key={block.blockId} className='flex items-center gap-2'>
+              <input
+                type='checkbox'
+                checked={Boolean(block.checked)}
+                onChange={() => toggleDocumentTodo(doc, block.blockId)}
+                className='h-3.5 w-3.5 shrink-0 accent-fill-theme-thick'
+              />
+              <input
+                aria-label='Checkbox label'
+                value={block.text}
+                onChange={(event) => updateDocumentTodoText(doc, block.blockId, event.target.value)}
+                className='h-7 min-w-0 flex-1 rounded-200 border border-transparent bg-transparent px-1.5 text-sm text-text-primary outline-none hover:border-border-primary focus:border-border-theme-thick'
+              />
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-label='Remove checkbox'
+                danger
+                onClick={() => removeDocumentTodo(doc, block.blockId)}
+              >
+                <DeleteIcon />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function CalendarTemplatesDialog({
@@ -34,6 +170,8 @@ function CalendarTemplatesDialog({
   const outline = useAppOutline();
   const handlers = useAppHandlers();
   const { iidIndex, workspaceId } = useDatabaseContext();
+  const primaryFieldId = usePrimaryFieldId();
+  const { properties } = usePropertiesSelector();
   const [templates, setTemplates] = useState<CalendarDocumentTemplate[]>([]);
   const [newPageName, setNewPageName] = useState('');
   const [selectedPageId, setSelectedPageId] = useState('');
@@ -45,6 +183,7 @@ function CalendarTemplatesDialog({
       layoutSetting.documentTemplates.map((template) => ({
         ...template,
         showProgress: template.showProgress !== false,
+        previewFieldIds: template.previewFieldIds || [],
       }))
     );
     setNewPageName('');
@@ -76,10 +215,32 @@ function CalendarTemplatesDialog({
     return map;
   }, [documentPages]);
 
+  const previewProperties = useMemo(
+    () => properties.filter((property) => property.id !== primaryFieldId),
+    [primaryFieldId, properties]
+  );
+
   if (!open) return null;
 
   const updateTemplate = (id: string, patch: Partial<CalendarDocumentTemplate>) => {
     setTemplates((prev) => prev.map((template) => (template.id === id ? { ...template, ...patch } : template)));
+  };
+
+  const togglePreviewField = (templateId: string, fieldId: string) => {
+    setTemplates((prev) =>
+      prev.map((template) => {
+        if (template.id !== templateId) return template;
+
+        const selected = template.previewFieldIds || [];
+
+        return {
+          ...template,
+          previewFieldIds: selected.includes(fieldId)
+            ? selected.filter((id) => id !== fieldId)
+            : [...selected, fieldId],
+        };
+      })
+    );
   };
 
   const setDefaultTemplate = (id: string, isDefault: boolean) => {
@@ -108,6 +269,7 @@ function CalendarTemplatesDialog({
         name: name || page?.name || 'Untitled template',
         defaultForAllDays: false,
         showProgress: true,
+        previewFieldIds: [],
       },
     ]);
   };
@@ -148,6 +310,7 @@ function CalendarTemplatesDialog({
         name: template.name?.trim() || pageMap.get(template.pageId)?.name || 'Untitled template',
         showProgress: template.showProgress !== false,
         defaultForAllDays: Boolean(template.defaultForAllDays),
+        previewFieldIds: template.previewFieldIds || [],
       }))
     );
     onClose();
@@ -162,13 +325,13 @@ function CalendarTemplatesDialog({
     >
       <div
         data-testid='calendar-templates-dialog'
-        className='pointer-events-auto flex max-h-[84vh] w-full max-w-[680px] flex-col gap-3 rounded-500 border border-border-primary bg-background-primary p-4 text-text-primary shadow-menu'
+        className='pointer-events-auto flex max-h-[88vh] w-full max-w-[760px] flex-col gap-3 rounded-500 border border-border-primary bg-background-primary p-4 text-text-primary shadow-menu'
       >
         <div className='flex items-center justify-between gap-3'>
           <div>
             <div className='text-base font-semibold'>Page templates</div>
             <div className='text-xs text-text-secondary'>
-              Templates are normal pages. Create one here or link any existing document; open it to edit its checkboxes and content.
+              Templates are normal document pages. Add checkbox items below or open a template page to edit its full content.
             </div>
           </div>
           <Button variant='ghost' size='sm' onClick={onClose}>
@@ -231,11 +394,13 @@ function CalendarTemplatesDialog({
             const page = pageMap.get(template.pageId);
             const icon = page?.icon?.ty === 1 ? page.icon.value : '';
             const name = template.name || page?.name || 'Untitled template';
+            const selectedPreviewFields = template.previewFieldIds || [];
 
             return (
               <div
                 key={template.id}
-                className='flex flex-col gap-2 rounded-400 border border-border-primary bg-fill-content/40 p-3'
+                data-testid={`calendar-template-card-${template.pageId}`}
+                className='flex flex-col gap-3 rounded-400 border border-border-primary bg-fill-content/40 p-3'
               >
                 <div className='flex items-center gap-2'>
                   <span className='flex h-7 w-7 shrink-0 items-center justify-center rounded-200 bg-background-primary text-base'>
@@ -281,6 +446,38 @@ function CalendarTemplatesDialog({
                     <span>Show completion ring</span>
                   </label>
                 </div>
+
+                <div className='ml-9 rounded-300 border border-border-primary bg-background-primary p-2.5'>
+                  <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <div className='text-xs font-medium text-text-primary'>Preview properties</div>
+                    <div className='text-[11px] text-text-tertiary'>Only for cards created from this template</div>
+                  </div>
+                  {previewProperties.length === 0 ? (
+                    <div className='mt-2 text-xs text-text-tertiary'>No database properties available.</div>
+                  ) : (
+                    <div className='mt-2 flex flex-wrap gap-x-4 gap-y-2'>
+                      {previewProperties.map((property) => (
+                        <label
+                          key={`${template.id}:${property.id}`}
+                          className='flex cursor-pointer items-center gap-1.5 text-xs text-text-primary'
+                        >
+                          <input
+                            type='checkbox'
+                            checked={selectedPreviewFields.includes(property.id)}
+                            onChange={() => togglePreviewField(template.id, property.id)}
+                            className='h-3.5 w-3.5 accent-fill-theme-thick'
+                          />
+                          <FieldDisplay fieldId={property.id} />
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <div className='mt-2 text-[11px] text-text-tertiary'>
+                    Empty pages never show template preview properties.
+                  </div>
+                </div>
+
+                <TemplateChecklistEditor pageId={template.pageId} />
               </div>
             );
           })}

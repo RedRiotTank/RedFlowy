@@ -1290,6 +1290,7 @@ export function useNewRowDispatch() {
       tailing = false,
       icon,
       templatePageId,
+      calendarEntry,
     }: {
       beforeRowId?: string;
       cellsData?: Record<
@@ -1304,6 +1305,7 @@ export function useNewRowDispatch() {
       tailing?: boolean;
       icon?: string;
       templatePageId?: string;
+      calendarEntry?: boolean;
     }) => {
       if (!createRow) {
         throw new Error('No createRow function');
@@ -1411,6 +1413,10 @@ export function useNewRowDispatch() {
 
         if (templatePageId && rowMeta) {
           rowMeta.set('calendar_template_page_id', templatePageId);
+        }
+
+        if (calendarEntry && rowMeta) {
+          rowMeta.set('calendar_entry', true);
         }
 
         row.set(YjsDatabaseKey.last_modified, String(dayjs().unix()));

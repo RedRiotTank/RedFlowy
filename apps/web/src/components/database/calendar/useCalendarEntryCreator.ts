@@ -95,6 +95,7 @@ export function useCalendarEntryCreator() {
         cellsData,
         tailing: true,
         templatePageId: template.pageId,
+        calendarEntry: true,
       });
 
       try {
@@ -143,6 +144,7 @@ export function useCalendarEntryCreator() {
       return onNewRow({
         cellsData,
         tailing: true,
+        calendarEntry: true,
       });
     },
     [dateFieldId, onNewRow]

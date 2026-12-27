@@ -45,7 +45,9 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
       primaryField &&
       (fieldType === FieldType.SingleSelect || fieldType === FieldType.MultiSelect)
     ) {
-      return parseSelectOptionCellData(primaryField, String(cell.data));
+      const parsed = parseSelectOptionCellData(primaryField, String(cell.data));
+
+      if (parsed) return parsed;
     }
 
     return Array.isArray(cell.data) ? cell.data.join(', ') : String(cell.data);

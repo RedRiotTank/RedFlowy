@@ -260,10 +260,17 @@ export function Event({ event }: { event: CalendarEvent }) {
         Number(primaryField.get(YjsDatabaseKey.type)) as FieldType
       )
     ) {
-      return parseSelectOptionCellData(primaryField, String(primaryCell.data)) || 'Untitled';
+      const parsed = parseSelectOptionCellData(primaryField, String(primaryCell.data));
+
+      if (parsed) return parsed;
     }
 
-    return String(primaryCell.data).trim() || 'Untitled';
+    return (
+      String(primaryCell.data).trim() ||
+      templateConfig?.name ||
+      event.templateName ||
+      'Untitled'
+    );
   }, [event.templateName, isVirtual, primaryCell, primaryField, templateConfig?.name]);
 
   const showProgress =
@@ -271,7 +278,7 @@ export function Event({ event }: { event: CalendarEvent }) {
     templateConfig?.showProgress !== false &&
     preview.totalTodos > 0;
   const percent = preview.totalTodos > 0 ? (preview.checkedTodos / preview.totalTodos) * 100 : 0;
-  const previewFieldIds = layoutSetting.previewFieldIds.filter(
+  const previewFieldIds = (templateConfig?.previewFieldIds || []).filter(
     (fieldId) => fieldId !== primaryFieldId
   );
 

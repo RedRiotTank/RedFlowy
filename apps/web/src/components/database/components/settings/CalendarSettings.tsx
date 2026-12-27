@@ -5,7 +5,7 @@ import {
   usePropertiesSelector,
 } from '@/application/database-yjs';
 import {
-  useUpdateCalendarPreviewFieldIdsDispatch,
+  useUpdateCalendarDocumentTemplatesDispatch,
   useUpdateCalendarShowTemplateProgressDispatch,
   useUpdateCalendarShowTimeGridDispatch,
 } from '@/application/database-yjs/dispatch';
@@ -29,20 +29,27 @@ function CalendarSettings({ onManageTemplates }: { onManageTemplates?: () => voi
   const primaryFieldId = usePrimaryFieldId();
   const setting = useCalendarLayoutSetting();
   const updateShowTimeGrid = useUpdateCalendarShowTimeGridDispatch();
-  const updatePreviewFields = useUpdateCalendarPreviewFieldIdsDispatch();
+  const updateTemplates = useUpdateCalendarDocumentTemplatesDispatch();
   const updateShowTemplateProgress = useUpdateCalendarShowTemplateProgressDispatch();
 
   if (layout !== DatabaseViewLayout.Calendar) return null;
 
   const previewProperties = properties.filter((property) => property.id !== primaryFieldId);
 
-  const togglePreviewField = (fieldId: string) => {
-    const selected = setting.previewFieldIds;
+  const toggleTemplatePreviewField = (templateId: string, fieldId: string) => {
+    updateTemplates(
+      setting.documentTemplates.map((template) => {
+        if (template.id !== templateId) return template;
 
-    updatePreviewFields(
-      selected.includes(fieldId)
-        ? selected.filter((id) => id !== fieldId)
-        : [...selected, fieldId]
+        const selected = template.previewFieldIds || [];
+
+        return {
+          ...template,
+          previewFieldIds: selected.includes(fieldId)
+            ? selected.filter((id) => id !== fieldId)
+            : [...selected, fieldId],
+        };
+      })
     );
   };
 
@@ -53,7 +60,7 @@ function CalendarSettings({ onManageTemplates }: { onManageTemplates?: () => voi
         Calendar
       </DropdownMenuSubTrigger>
       <DropdownMenuPortal>
-        <DropdownMenuSubContent className='max-h-[460px] min-w-[260px] max-w-[300px] overflow-y-auto'>
+        <DropdownMenuSubContent className='max-h-[520px] min-w-[280px] max-w-[320px] overflow-y-auto'>
           <DropdownMenuItem
             onSelect={(event) => {
               event.preventDefault();
@@ -85,24 +92,43 @@ function CalendarSettings({ onManageTemplates }: { onManageTemplates?: () => voi
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
-          <div className='px-2 py-1 text-xs text-text-tertiary'>Calendar preview properties</div>
+          <div className='px-2 py-1 text-xs text-text-tertiary'>Preview properties by template</div>
 
-          {previewProperties.map((property) => {
-            const checked = setting.previewFieldIds.includes(property.id);
+          {setting.documentTemplates.length === 0 && (
+            <div className='px-2 py-2 text-xs leading-4 text-text-secondary'>
+              Add a page template to choose which database properties appear on its calendar cards.
+            </div>
+          )}
+
+          {setting.documentTemplates.map((template) => {
+            const selected = template.previewFieldIds || [];
+            const name = template.name?.trim() || 'Untitled template';
 
             return (
-              <DropdownMenuItem
-                key={property.id}
-                onSelect={(event) => {
-                  event.preventDefault();
-                  togglePreviewField(property.id);
-                }}
-              >
-                <div className='flex min-w-0 flex-1 items-center overflow-hidden'>
-                  <FieldDisplay fieldId={property.id} />
+              <div key={template.id} data-testid={`calendar-preview-group-${template.id}`} className='pb-2'>
+                <div className='flex items-center gap-2 px-2 py-1.5 text-xs font-semibold text-text-primary'>
+                  <span className='truncate'>📄 {name}</span>
                 </div>
-                {checked && <DropdownMenuItemTick />}
-              </DropdownMenuItem>
+                {previewProperties.length === 0 ? (
+                  <div className='px-2 py-1 text-[11px] text-text-tertiary'>No database properties.</div>
+                ) : (
+                  previewProperties.map((property) => (
+                    <DropdownMenuItem
+                      key={`${template.id}:${property.id}`}
+                      className='pl-5'
+                      onSelect={(event) => {
+                        event.preventDefault();
+                        toggleTemplatePreviewField(template.id, property.id);
+                      }}
+                    >
+                      <div className='flex min-w-0 flex-1 items-center overflow-hidden'>
+                        <FieldDisplay fieldId={property.id} />
+                      </div>
+                      {selected.includes(property.id) && <DropdownMenuItemTick />}
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </div>
             );
           })}
         </DropdownMenuSubContent>
