@@ -41,6 +41,12 @@ export function GridHeaderColumn({
         className={
           'relative flex h-full w-full items-center justify-start gap-[10px] rounded-none px-2 text-sm text-text-secondary hover:bg-fill-content-hover'
         }
+        onContextMenu={(event) => {
+          if (readOnly) return;
+          event.preventDefault();
+          event.stopPropagation();
+          setMenuOpen(true);
+        }}
       >
         <Tooltip disableHoverableContent delayDuration={500}>
           <TooltipTrigger

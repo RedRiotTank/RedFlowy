@@ -13,6 +13,7 @@ function SpaceItem({
   toggleExpand,
   onClickView,
   onClickSpace,
+  onContextMenuView,
 }: {
   view: View;
   width: number;
@@ -21,6 +22,7 @@ function SpaceItem({
   renderExtra?: ({ hovered, view }: { hovered: boolean; view: View }) => React.ReactNode;
   onClickView?: (viewId: string) => void;
   onClickSpace?: (viewId: string) => void;
+  onContextMenuView?: (event: React.MouseEvent, view: View) => void;
 }) {
   const [hovered, setHovered] = React.useState<boolean>(false);
   const isExpanded = expandIds.includes(view.view_id);
@@ -38,6 +40,9 @@ function SpaceItem({
         onClick={() => {
           toggleExpand(view.view_id, !isExpanded);
           onClickSpace?.(view.view_id);
+        }}
+        onContextMenu={(event) => {
+          onContextMenuView?.(event, view);
         }}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
@@ -65,7 +70,7 @@ function SpaceItem({
         {renderExtra && renderExtra({ hovered, view })}
       </div>
     );
-  }, [hovered, isExpanded, isPrivate, onClickSpace, renderExtra, toggleExpand, view, width]);
+  }, [hovered, isExpanded, isPrivate, onClickSpace, onContextMenuView, renderExtra, toggleExpand, view, width]);
 
   const renderChildren = useMemo(() => {
     return (
@@ -84,11 +89,12 @@ function SpaceItem({
             expandIds={expandIds}
             toggleExpand={toggleExpand}
             onClickView={onClickView}
+            onContextMenuView={onContextMenuView}
           />
         ))}
       </div>
     );
-  }, [onClickView, isExpanded, view?.children, width, renderExtra, expandIds, toggleExpand]);
+  }, [onClickView, onContextMenuView, isExpanded, view?.children, width, renderExtra, expandIds, toggleExpand]);
 
   return (
     <div className={'flex h-fit w-full flex-col'}>

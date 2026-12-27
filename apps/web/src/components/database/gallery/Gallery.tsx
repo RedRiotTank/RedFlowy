@@ -17,6 +17,8 @@ import { useCellSelector } from '@/application/database-yjs/selector';
 import { FieldId, RowCoverType, RowId, YDoc, YjsEditorKey } from '@/application/types';
 import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
 import { Cell } from '@/components/database/components/cell';
+import DatabaseRowContextMenu from '@/components/database/components/context-menu/DatabaseRowContextMenu';
+import { AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
 import ImageRender from '@/components/_shared/image-render/ImageRender';
 import { cn } from '@/lib/utils';
 import { renderColor } from '@/utils/color';
@@ -299,14 +301,32 @@ function GalleryCard ({
   noteLayout: boolean;
 }) {
   const { navigateToRow } = useDatabaseContext();
+  const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
+  const handleContextMenu = (event: React.MouseEvent) => {
+    const target = event.target as HTMLElement;
+
+    if (target.closest('input, textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setContextMenuPosition({ x: event.clientX, y: event.clientY });
+  };
+  const contextMenu = contextMenuPosition ? (
+    <DatabaseRowContextMenu
+      rowId={rowId}
+      position={contextMenuPosition}
+      onClose={() => setContextMenuPosition(null)}
+    />
+  ) : null;
 
   if (noteLayout) {
     return (
+      <>
       <div
         role='button'
         tabIndex={0}
         data-row-id={rowId}
         onClick={() => navigateToRow?.(rowId)}
+        onContextMenu={handleContextMenu}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -323,15 +343,19 @@ function GalleryCard ({
           {primaryFieldId && <GalleryTitle rowId={rowId} fieldId={primaryFieldId} />}
         </div>
       </div>
+      {contextMenu}
+      </>
     );
   }
 
   return (
+    <>
     <div
       role='button'
       tabIndex={0}
       data-row-id={rowId}
       onClick={() => navigateToRow?.(rowId)}
+      onContextMenu={handleContextMenu}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -358,6 +382,8 @@ function GalleryCard ({
         </div>
       )}
     </div>
+    {contextMenu}
+    </>
   );
 }
 

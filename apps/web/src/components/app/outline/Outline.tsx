@@ -119,6 +119,22 @@ export function Outline ({
     void toView(viewId);
   }, [toView]);
 
+  const onContextMenuView = useCallback((e: React.MouseEvent, view: View) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isSpace = Boolean(view?.extra?.is_space);
+
+    setMenuProps({
+      x: e.clientX,
+      y: e.clientY,
+      view,
+      popoverType: {
+        type: 'more',
+        category: isSpace ? 'space' : 'page',
+      },
+    });
+  }, []);
+
   return (
     <>
       <div className={'flex folder-views w-full flex-1 flex-col pb-[10px] pt-1 px-[8px]'}>
@@ -137,6 +153,7 @@ export function Outline ({
             expandIds={expandViewIds}
             toggleExpand={toggleExpandView}
             onClickView={onClickView}
+            onContextMenuView={onContextMenuView}
           />)}
       </div>
       {menuProps && createPortal(<ViewActionsPopover
@@ -153,7 +170,7 @@ export function Outline ({
           style={{
             width: '24px',
             height: '5px',
-            position: 'absolute',
+            position: 'fixed',
             pointerEvents: menuProps ? 'auto' : 'none',
             top: menuProps ? menuProps.y : 0,
             left: menuProps ? menuProps.x : 0,

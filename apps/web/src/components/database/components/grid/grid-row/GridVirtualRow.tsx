@@ -21,6 +21,8 @@ import { useGridContext } from '@/components/database/grid/useGridContext';
 import { cn } from '@/lib/utils';
 
 import HoverControls from 'src/components/database/components/grid/controls/HoverControls';
+import DatabaseRowContextMenu from '@/components/database/components/context-menu/DatabaseRowContextMenu';
+import { AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
 
 const idleState: ItemState = { type: GridDragState.IDLE };
 const draggingState: ItemState = { type: GridDragState.DRAGGING };
@@ -55,6 +57,7 @@ function GridVirtualRow({
   const innerRef = useRef<HTMLDivElement>(null);
   const dragHandleRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<ItemState>(idleState);
+  const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
   const sorts = useSortsSelector();
   const [openClearSortsConfirmed, setOpenClearSortsConfirmed] = useState(false);
 
@@ -203,6 +206,15 @@ function GridVirtualRow({
       <div
         onMouseMove={() => setHoverRowId(rowId)}
         onMouseLeave={() => setHoverRowId(undefined)}
+        onContextMenu={(event) => {
+          if (!isRegularRow) return;
+          const target = event.target as HTMLElement;
+
+          if (target.closest('input, textarea, [contenteditable="true"]')) return;
+          event.preventDefault();
+          event.stopPropagation();
+          setContextMenuPosition({ x: event.clientX, y: event.clientY });
+        }}
         ref={innerRef}
         className={cn('relative flex')}
       >
@@ -234,6 +246,13 @@ function GridVirtualRow({
       </div>
       {openClearSortsConfirmed && (
         <ClearSortingConfirm onClose={() => setOpenClearSortsConfirmed(false)} open={openClearSortsConfirmed} />
+      )}
+      {contextMenuPosition && isRegularRow && (
+        <DatabaseRowContextMenu
+          rowId={rowId}
+          position={contextMenuPosition}
+          onClose={() => setContextMenuPosition(null)}
+        />
       )}
     </GridRowProvider>
   );

@@ -289,6 +289,11 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
                           id={`view-tab-${viewId}`}
                           data-testid={`view-tab-${viewId}`}
                           className={'min-w-[80px] max-w-[200px]'}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setMenuViewId(viewId);
+                          }}
                         >
                           <TabLabel
                             onPointerDown={(e) => {

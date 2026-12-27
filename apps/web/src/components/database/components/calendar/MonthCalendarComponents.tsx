@@ -17,6 +17,9 @@ import { YjsDatabaseKey } from '@/application/types';
 import Event from '@/components/database/components/calendar/event/Event';
 import { Button } from '@/components/ui/button';
 import { useCalendarEntryCreator } from '@/components/database/calendar/useCalendarEntryCreator';
+import { CalendarTemplateEventContextMenu } from '@/components/database/components/context-menu/CalendarTemplateEventContextMenu';
+import DatabaseRowContextMenu from '@/components/database/components/context-menu/DatabaseRowContextMenu';
+import { AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
 
 export const MonthCalendarInteractionContext = createContext<{
   onShowDay: (date: Date) => void;
@@ -33,6 +36,7 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
   const layoutSetting = useCalendarLayoutSetting();
   const { createTemplateEntry } = useCalendarEntryCreator();
   const [busy, setBusy] = useState(false);
+  const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
 
   const title = useMemo(() => {
     if (isVirtual) return event.templateName || 'Untitled';
@@ -55,28 +59,32 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
 
   const label = title.replace(/\s+/g, ' ').trim() || 'Untitled';
 
+  const createFromTemplate = async () => {
+    if (busy || !event.templatePageId) return;
+    setBusy(true);
+    try {
+      const template = layoutSetting.documentTemplates.find(
+        (item) => item.pageId === event.templatePageId
+      ) || {
+        id: event.templatePageId,
+        pageId: event.templatePageId,
+        name: event.templateName || 'Untitled',
+      };
+
+      await createTemplateEntry({
+        date: event.start || new Date(),
+        template,
+        templateName: event.templateName || template.name,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleOpen = async (e: { stopPropagation: () => void; preventDefault?: () => void }) => {
     e.stopPropagation();
     if (isVirtual) {
-      if (busy || !event.templatePageId) return;
-      setBusy(true);
-      try {
-        const template = layoutSetting.documentTemplates.find(
-          (item) => item.pageId === event.templatePageId
-        ) || {
-          id: event.templatePageId,
-          pageId: event.templatePageId,
-          name: event.templateName || 'Untitled',
-        };
-
-        await createTemplateEntry({
-          date: event.start || new Date(),
-          template,
-          templateName: event.templateName || template.name,
-        });
-      } finally {
-        setBusy(false);
-      }
+      await createFromTemplate();
       return;
     }
 
@@ -84,12 +92,18 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
   };
 
   return (
+    <>
     <div
       role='button'
       tabIndex={0}
       title={label}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => void handleOpen(e)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setContextMenuPosition({ x: e.clientX, y: e.clientY });
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -108,6 +122,22 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
       )}
       <span className='min-w-0 flex-1 truncate'>{label}</span>
     </div>
+    {contextMenuPosition && isVirtual && event.templatePageId && (
+      <CalendarTemplateEventContextMenu
+        templatePageId={event.templatePageId}
+        position={contextMenuPosition}
+        onClose={() => setContextMenuPosition(null)}
+        onCreatePage={() => void createFromTemplate()}
+      />
+    )}
+    {contextMenuPosition && !isVirtual && rowId && (
+      <DatabaseRowContextMenu
+        rowId={rowId}
+        position={contextMenuPosition}
+        onClose={() => setContextMenuPosition(null)}
+      />
+    )}
+    </>
   );
 }
 

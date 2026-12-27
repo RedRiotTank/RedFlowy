@@ -22,6 +22,9 @@ import {
 } from '@/components/database/calendar/documentPreview';
 import { useCalendarEntryCreator } from '@/components/database/calendar/useCalendarEntryCreator';
 import { Cell } from '@/components/database/components/cell';
+import { CalendarTemplateEventContextMenu } from '@/components/database/components/context-menu/CalendarTemplateEventContextMenu';
+import DatabaseRowContextMenu from '@/components/database/components/context-menu/DatabaseRowContextMenu';
+import { AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
 import { cn } from '@/lib/utils';
 
 const documentPromises = new Map<string, Promise<YDoc | null>>();
@@ -241,6 +244,7 @@ export function Event({ event }: { event: CalendarEvent }) {
   const documentId = isVirtual ? templatePageId : getRowDocumentId(rowId);
   const { doc, version } = useLoadedDocument(documentId, rowId, isVirtual);
   const [busy, setBusy] = useState(false);
+  const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
   const preview = useMemo(() => {
     // version is intentionally part of the dependency to refresh in-place Yjs updates.
     void version;
@@ -330,6 +334,11 @@ export function Event({ event }: { event: CalendarEvent }) {
       className='w-full px-1 py-0.5'
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setContextMenuPosition({ x: e.clientX, y: e.clientY });
+      }}
     >
       <div
         role='button'
@@ -379,6 +388,21 @@ export function Event({ event }: { event: CalendarEvent }) {
           <div className='text-[11px] text-text-tertiary'>Empty</div>
         )}
       </div>
+      {contextMenuPosition && isVirtual && templatePageId && (
+        <CalendarTemplateEventContextMenu
+          templatePageId={templatePageId}
+          position={contextMenuPosition}
+          onClose={() => setContextMenuPosition(null)}
+          onCreatePage={() => void materializeVirtual()}
+        />
+      )}
+      {contextMenuPosition && !isVirtual && rowId && (
+        <DatabaseRowContextMenu
+          rowId={rowId}
+          position={contextMenuPosition}
+          onClose={() => setContextMenuPosition(null)}
+        />
+      )}
     </div>
   );
 }

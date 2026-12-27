@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -14,6 +14,8 @@ import { FieldId, RowId, YjsDatabaseKey } from '@/application/types';
 import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
 import { Cell } from '@/components/database/components/cell';
 import { useCellSelector, useFieldSelector } from '@/application/database-yjs/selector';
+import DatabaseRowContextMenu from '@/components/database/components/context-menu/DatabaseRowContextMenu';
+import { AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
 
 function ListField ({ fieldId, rowId, isPrimary }: { fieldId: FieldId; rowId: RowId; isPrimary?: boolean }) {
   const { field } = useFieldSelector(fieldId);
@@ -53,13 +55,23 @@ function ListRow ({
 }) {
   const { navigateToRow } = useDatabaseContext();
   const meta = useRowMetaSelector(rowId);
+  const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
 
   return (
+    <>
     <div
       role='button'
       tabIndex={0}
       data-row-id={rowId}
       onClick={() => navigateToRow?.(rowId)}
+      onContextMenu={(event) => {
+        const target = event.target as HTMLElement;
+
+        if (target.closest('input, textarea, [contenteditable="true"]')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setContextMenuPosition({ x: event.clientX, y: event.clientY });
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -82,6 +94,14 @@ function ListRow ({
         ))}
       </div>
     </div>
+    {contextMenuPosition && (
+      <DatabaseRowContextMenu
+        rowId={rowId}
+        position={contextMenuPosition}
+        onClose={() => setContextMenuPosition(null)}
+      />
+    )}
+    </>
   );
 }
 

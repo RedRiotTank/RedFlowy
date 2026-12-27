@@ -84,6 +84,11 @@ export function CalendarBoard({
               tabIndex={0}
               data-calendar-day={day.format('YYYY-MM-DD')}
               onClick={(event) => openAdd(event, day)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                openAdd(event, day);
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();

@@ -11,6 +11,8 @@ import {
 import { RowCoverType } from '@/application/types';
 import { useBoardContext } from '@/components/database/board/BoardProvider';
 import CardToolbar from '@/components/database/components/board/card/CardToolbar';
+import DatabaseRowContextMenu from '@/components/database/components/context-menu/DatabaseRowContextMenu';
+import { AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
 import CardField from '@/components/database/components/field/CardField';
 import ImageRender from '@/components/_shared/image-render/ImageRender';
 import { cn } from '@/lib/utils';
@@ -40,6 +42,7 @@ export const CardPrimitive = forwardRef<HTMLDivElement, CardProps>(
     );
     const readOnly = useReadOnly();
     const [hovered, setHovered] = useState(false);
+    const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
 
     const { editingCardId, setEditingCardId, setSelectedCardIds } = useBoardContext();
 
@@ -105,6 +108,15 @@ export const CardPrimitive = forwardRef<HTMLDivElement, CardProps>(
 
     return (
       <div
+        onContextMenu={(e) => {
+          if (editing) return;
+          const target = e.target as HTMLElement;
+
+          if (target.closest('input, textarea, [contenteditable="true"]')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setContextMenuPosition({ x: e.clientX, y: e.clientY });
+        }}
         onClick={(e) => {
           if (editing) return;
           const target = e.target as HTMLElement;
@@ -160,6 +172,13 @@ export const CardPrimitive = forwardRef<HTMLDivElement, CardProps>(
         </div>
 
         {!readOnly && <CardToolbar visible={hovered && !editing} onEdit={onEdit} rowId={rowId} />}
+        {contextMenuPosition && (
+          <DatabaseRowContextMenu
+            rowId={rowId}
+            position={contextMenuPosition}
+            onClose={() => setContextMenuPosition(null)}
+          />
+        )}
       </div>
     );
   }

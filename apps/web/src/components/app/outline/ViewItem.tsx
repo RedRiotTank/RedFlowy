@@ -16,6 +16,7 @@ function ViewItem({
   expandIds,
   toggleExpand,
   onClickView,
+  onContextMenuView,
 }: {
   view: View;
   width: number;
@@ -24,6 +25,7 @@ function ViewItem({
   expandIds: string[];
   toggleExpand: (id: string, isExpand: boolean) => void;
   onClickView?: (viewId: string) => void;
+  onContextMenuView?: (event: React.MouseEvent, view: View) => void;
 }) {
   const { t } = useTranslation();
   const selectedViewId = useAppViewId();
@@ -94,6 +96,9 @@ function ViewItem({
         onClick={() => {
           onClickView?.(viewId);
         }}
+        onContextMenu={(event) => {
+          onContextMenuView?.(event, view);
+        }}
         className={
           'my-[1px] flex min-h-[30px] w-full cursor-pointer select-none items-center gap-1 overflow-hidden rounded-[8px] px-0.5 py-0.5 text-sm hover:bg-fill-content-hover focus:outline-none'
         }
@@ -150,6 +155,7 @@ function ViewItem({
     renderExtra,
     hovered,
     onClickView,
+    onContextMenuView,
     viewId,
     handleChangeIcon,
   ]);
@@ -172,11 +178,12 @@ function ViewItem({
             expandIds={expandIds}
             toggleExpand={toggleExpand}
             onClickView={onClickView}
+            onContextMenuView={onContextMenuView}
           />
         ))}
       </div>
     );
-  }, [toggleExpand, onClickView, isExpanded, expandIds, level, renderExtra, view?.children, width]);
+  }, [toggleExpand, onClickView, onContextMenuView, isExpanded, expandIds, level, renderExtra, view?.children, width]);
 
   return (
     <div

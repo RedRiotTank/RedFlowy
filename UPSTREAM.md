@@ -314,6 +314,10 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - Added a calendar-field guard for property deletion: while any Calendar view is active, the Date property used by that Calendar view cannot be deleted, and the last Date property cannot be deleted while a Calendar view exists. The delete confirmation explains why the deletion is blocked and disables the Delete button; the deletion dispatch also re-checks the guard and shows an error toast as a safety net.
    - Restored the accidentally deleted Date property in the demo Habit Tracker database (with its view visibility settings) and recovered available Date cell values, including assigning the creation day to recent test rows.
 
+26. **Right-click context menus across RedFlowy objects (2026-12-27).**
+   - Added reusable viewport-positioned context menus for calendar events, database rows, sidebar pages/spaces, database view tabs, and database property headers. Calendar week/day cards, month chips, day-panel cards, and the No Date calendar list expose **Open page**, **Duplicate**, **Copy link**, and **Delete** directly on right-click, so a calendar page can be removed without opening it first; virtual daily template previews expose **Create page from template**, **Open template page**, and **Copy template link**.
+   - Right-clicking table rows, board cards, list rows, and gallery cards opens the same row actions menu; right-clicking calendar day columns opens the Add page panel at the cursor. Already-existing page/space and database view/property menus are now reachable via right-click as well (rename, icon, duplicate, move, delete, column edit/insert/hide/clear/delete). Text editing inputs keep their native context menu where applicable.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo
