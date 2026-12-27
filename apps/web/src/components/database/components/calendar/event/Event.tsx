@@ -18,6 +18,7 @@ import {
   DocumentPreviewBlock,
   extractDocumentPreview,
   getRowDocumentId,
+  ROW_DOCUMENT_READY_EVENT,
   toggleDocumentTodo,
 } from '@/components/database/calendar/documentPreview';
 import { useCalendarEntryCreator } from '@/components/database/calendar/useCalendarEntryCreator';
@@ -33,6 +34,21 @@ function useLoadedDocument(documentId: string | undefined, rowId: string, isVirt
   const context = useDatabaseContext();
   const [doc, setDoc] = useState<YDoc | null>(null);
   const [version, setVersion] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (isVirtual) return;
+    const onReady = (event: Event) => {
+      const detail = (event as CustomEvent<{ rowId?: string; documentId?: string }>).detail;
+
+      if (detail?.documentId === documentId || detail?.rowId === rowId) {
+        setReloadKey((key) => key + 1);
+      }
+    };
+
+    window.addEventListener(ROW_DOCUMENT_READY_EVENT, onReady);
+    return () => window.removeEventListener(ROW_DOCUMENT_READY_EVENT, onReady);
+  }, [documentId, isVirtual, rowId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +102,7 @@ function useLoadedDocument(documentId: string | undefined, rowId: string, isVirt
       cancelled = true;
       if (loadedDoc) loadedDoc.off('update', onUpdate);
     };
-  }, [context.checkIfRowDocumentExists, context.loadView, documentId, isVirtual, rowId]);
+  }, [context.checkIfRowDocumentExists, context.loadView, documentId, isVirtual, reloadKey, rowId]);
 
   return { doc, version };
 }
@@ -177,6 +193,7 @@ function PreviewBlock({
         className='flex cursor-pointer items-start gap-2 text-xs leading-4 text-text-primary'
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
+        title={block.text}
       >
         <input
           type='checkbox'
@@ -188,7 +205,12 @@ function PreviewBlock({
           }}
           className='mt-[1px] h-3.5 w-3.5 shrink-0 accent-fill-theme-thick'
         />
-        <span className={cn('min-w-0 break-words', block.checked && 'text-text-tertiary line-through')}>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate',
+            block.checked && 'text-text-tertiary line-through'
+          )}
+        >
           {block.text || ' '}
         </span>
       </label>
@@ -196,7 +218,11 @@ function PreviewBlock({
   }
 
   if (block.type === 'heading') {
-    return <div className='break-words text-sm font-semibold text-text-primary'>{block.text}</div>;
+    return (
+      <div className='line-clamp-2 break-words text-sm font-semibold text-text-primary' title={block.text}>
+        {block.text}
+      </div>
+    );
   }
 
   if (block.type === 'code') {
@@ -217,16 +243,21 @@ function PreviewBlock({
 
   if (block.type === 'bulleted_list' || block.type === 'numbered_list') {
     return (
-      <div className='flex items-start gap-1.5 break-words text-xs text-text-primary'>
-        <span className='shrink-0 text-text-tertiary'>
-          {block.type === 'numbered_list' ? '•' : '•'}
-        </span>
-        <span>{block.text}</span>
+      <div className='flex items-start gap-1.5 text-xs text-text-primary'>
+        <span className='shrink-0 text-text-tertiary'>•</span>
+        <span className='line-clamp-2 min-w-0 flex-1 break-words'>{block.text}</span>
       </div>
     );
   }
 
-  return <div className='whitespace-pre-wrap break-words text-xs text-text-secondary'>{block.text}</div>;
+  return (
+    <div
+      className='line-clamp-2 whitespace-pre-wrap break-words text-xs leading-4 text-text-secondary'
+      title={block.text}
+    >
+      {block.text}
+    </div>
+  );
 }
 
 export function Event({ event }: { event: CalendarEvent }) {
@@ -285,6 +316,9 @@ export function Event({ event }: { event: CalendarEvent }) {
   const previewFieldIds = layoutSetting.previewFieldIds.filter(
     (fieldId) => fieldId !== primaryFieldId
   );
+  const maxPreviewBlocks = 8;
+  const visiblePreviewBlocks = preview.blocks.slice(0, maxPreviewBlocks);
+  const hiddenPreviewBlockCount = Math.max(0, preview.blocks.length - maxPreviewBlocks);
 
   const materializeVirtual = async (toggleBlockId?: string) => {
     if (!templatePageId || busy) return;
@@ -361,7 +395,9 @@ export function Event({ event }: { event: CalendarEvent }) {
           ) : (
             <span className='h-1.5 w-1.5 shrink-0 rounded-full bg-fill-theme-thick' />
           )}
-          <div className='min-w-0 flex-1 break-words text-[12px] font-medium leading-4 text-text-primary'>{title}</div>
+          <div className='min-w-0 flex-1 truncate text-[12px] font-medium leading-4 text-text-primary' title={title}>
+            {title}
+          </div>
           {showProgress && <ProgressRing percent={percent} />}
         </div>
 
@@ -373,9 +409,9 @@ export function Event({ event }: { event: CalendarEvent }) {
           </div>
         )}
 
-        {preview.blocks.length > 0 ? (
-          <div className='flex flex-col gap-1'>
-            {preview.blocks.map((block) => (
+        {visiblePreviewBlocks.length > 0 ? (
+          <div className='flex min-w-0 flex-col gap-1'>
+            {visiblePreviewBlocks.map((block) => (
               <PreviewBlock
                 key={block.blockId}
                 block={block}
@@ -383,6 +419,11 @@ export function Event({ event }: { event: CalendarEvent }) {
                 disabled={busy}
               />
             ))}
+            {hiddenPreviewBlockCount > 0 && (
+              <div className='truncate text-[11px] leading-4 text-text-tertiary'>
+                ... {hiddenPreviewBlockCount} more
+              </div>
+            )}
           </div>
         ) : (
           <div className='text-[11px] text-text-tertiary'>Empty</div>

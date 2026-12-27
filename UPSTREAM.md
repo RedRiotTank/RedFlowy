@@ -328,6 +328,10 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
 29. **Reliable row context menus in List and all database layouts (2026-12-27).**
    - Moved database row/event/button context-menu handling to the capture phase and removed editable-target exclusions for row menus, so right-clicking any cell or child element inside a List row, board card, gallery card, table row, calendar event, or configurable button reliably opens the custom menu instead of being swallowed by inputs/contenteditable cells or native menus. Verified List rows in Tareas, Notas, and Habit Tracker show the full action menu.
 
+30. **Live calendar body previews with compact text clamping and safe table titles (2026-12-27).**
+   - Row document previews (including newly created **Empty page** entries) now reload reactively when the row document is opened or created, so text typed inside a page appears in its calendar card without refreshing. Calendar cards preview paragraph text and document blocks with line clamping, single-line checkbox labels, a maximum of eight blocks plus a `... N more` indicator, and single-line ellipsized titles so content never makes titles wrap vertically.
+   - Table/list text cells no longer break titles letter-by-letter in narrow columns: unwrapped text truncates with ellipsis, wrapped cell text only wraps at normal word boundaries, and primary-cell flex containers can shrink correctly.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

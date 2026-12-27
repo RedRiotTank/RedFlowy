@@ -90,7 +90,7 @@ export function PrimaryCell(props: CellProps<CellType>) {
         ) : null}
       </CustomIconPopover>
 
-      <div className={'flex flex-1 items-center overflow-x-hidden'}>
+      <div className={'flex min-w-0 flex-1 items-center overflow-x-hidden'}>
         <TextCell {...props} cell={resolvedCell} />
       </div>
     </div>

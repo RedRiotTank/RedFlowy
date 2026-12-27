@@ -16,6 +16,7 @@ import { useUpdateRowMetaDispatch } from '@/application/database-yjs/dispatch';
 import { YDatabaseCell, YDatabaseField, YDatabaseRow, YDoc, YjsDatabaseKey, YjsEditorKey } from '@/application/types';
 import { Editor } from '@/components/editor';
 import { EditorSkeleton } from '@/components/_shared/skeleton/EditorSkeleton';
+import { ROW_DOCUMENT_READY_EVENT } from '@/components/database/calendar/documentPreview';
 
 export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
   const meta = useRowMetaSelector(rowId);
@@ -94,6 +95,11 @@ export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
 
         if (doc) {
           setDoc(doc);
+          window.dispatchEvent(
+            new CustomEvent(ROW_DOCUMENT_READY_EVENT, {
+              detail: { rowId, documentId },
+            })
+          );
         }
         // eslint-disable-next-line
       } catch (e: any) {
@@ -115,6 +121,11 @@ export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
         const doc = await loadView(documentId, true);
 
         setDoc(doc);
+        window.dispatchEvent(
+          new CustomEvent(ROW_DOCUMENT_READY_EVENT, {
+            detail: { rowId, documentId },
+          })
+        );
         // eslint-disable-next-line
       } catch (e: any) {
         console.error(e);

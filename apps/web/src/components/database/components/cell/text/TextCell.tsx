@@ -65,10 +65,10 @@ export function TextCell({
           }
         }}
         className={cn(
-          `text-cell w-full text-sm ${readOnly ? 'select-auto' : 'cursor-pointer'}`,
+          `text-cell min-w-0 w-full text-sm ${readOnly ? 'select-auto' : 'cursor-pointer'}`,
           !value && placeholder ? 'text-text-tertiary' : '',
           cellType === FieldType.URL ? '!text-text-action underline hover:text-text-action-hover' : '',
-          wrap ? ' whitespace-pre-wrap break-words' : 'whitespace-nowrap'
+          wrap ? 'whitespace-pre-wrap break-normal' : 'whitespace-nowrap overflow-hidden text-ellipsis'
         )}
       >
         {!editing ? (

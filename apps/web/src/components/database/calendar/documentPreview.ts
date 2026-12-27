@@ -5,6 +5,7 @@ import { getMetaIdMap } from '@/application/database-yjs/row_meta';
 import { YDoc, YjsEditorKey } from '@/application/types';
 
 export const CALENDAR_TEMPLATE_PAGE_META_KEY = 'calendar_template_page_id';
+export const ROW_DOCUMENT_READY_EVENT = 'redflowy:row-document-ready';
 
 export interface DocumentPreviewBlock {
   blockId: string;
