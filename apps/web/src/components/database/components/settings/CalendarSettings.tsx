@@ -87,7 +87,7 @@ function CalendarSettings({ onManageTemplates }: { onManageTemplates?: () => voi
 
           <DropdownMenuSeparator />
 
-          <div className='px-2 py-1 text-xs text-text-tertiary'>Add page fields</div>
+          <div className='px-2 py-1 text-xs text-text-tertiary'>Empty page fields</div>
           {properties
             .filter((property) => property.id !== dateFieldId && property.id !== primaryFieldId)
             .map((property) => {

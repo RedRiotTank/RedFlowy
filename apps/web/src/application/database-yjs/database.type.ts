@@ -66,7 +66,10 @@ export interface CalendarPageTemplate {
   id: string;
   name: string;
   title: string;
+  icon?: string;
+  fields?: string[];
   values?: Record<string, string | boolean>;
+  content?: string;
 }
 
 export interface CalendarLayoutSetting {

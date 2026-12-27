@@ -2,20 +2,23 @@ import dayjs from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
+import * as Y from 'yjs';
 
 import {
   CalendarPageTemplate,
   FieldType,
   parseSelectOptionTypeOptions,
+  RowMetaKey,
   useCalendarLayoutSetting,
   useDatabase,
   useDatabaseContext,
-  usePropertiesSelector,
-  usePrimaryFieldId,
   useFieldSelector,
+  usePrimaryFieldId,
+  usePropertiesSelector,
 } from '@/application/database-yjs';
 import { useNewRowDispatch } from '@/application/database-yjs/dispatch';
-import { YjsDatabaseKey } from '@/application/types';
+import { getMetaIdMap } from '@/application/database-yjs/row_meta';
+import { YjsDatabaseKey, YjsEditorKey } from '@/application/types';
 import { Button } from '@/components/ui/button';
 
 interface QuickAddPanelProps {
@@ -32,24 +35,28 @@ interface SelectedField {
   type: FieldType;
 }
 
+const EMPTY_TEMPLATE_ID = '__empty__';
+
 function resolvePrimaryValue(
   title: string,
   primaryType: FieldType,
   options: { id: string; name: string }[]
 ) {
-  if (primaryType === FieldType.SingleSelect || primaryType === FieldType.MultiSelect) {
-    const matched =
-      options.find((option) => option.id === title || option.name === title) ||
-      (options.length === 1 ? options[0] : undefined);
+  const trimmed = title.trim();
 
-    return matched?.id || '';
+  if (!trimmed) return '';
+
+  if (primaryType === FieldType.SingleSelect || primaryType === FieldType.MultiSelect) {
+    const matched = options.find((option) => option.id === trimmed || option.name === trimmed);
+
+    return matched?.id || trimmed;
   }
 
-  return title;
+  return trimmed;
 }
 
 function buildTemplateValues(
-  template: CalendarPageTemplate | undefined,
+  template: CalendarPageTemplate | null | undefined,
   fields: SelectedField[]
 ) {
   const initial: Record<string, string | boolean> = {};
@@ -67,7 +74,7 @@ function buildTemplateValues(
   return initial;
 }
 
-function QuickAddSelect ({
+function QuickAddSelect({
   fieldId,
   value,
   onChange,
@@ -105,6 +112,7 @@ export function QuickAddPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const layoutSetting = useCalendarLayoutSetting();
   const database = useDatabase();
+  const context = useDatabaseContext();
   const { properties } = usePropertiesSelector();
   const fieldsMap = database?.get(YjsDatabaseKey.fields);
   const primaryFieldId = usePrimaryFieldId();
@@ -113,50 +121,25 @@ export function QuickAddPanel({
     ? (Number(primaryField.get(YjsDatabaseKey.type)) as FieldType)
     : FieldType.RichText;
   const primaryName = (primaryField?.get(YjsDatabaseKey.name) as string) || 'Name';
-  const templates = useMemo<CalendarPageTemplate[]>(() => {
-    if (layoutSetting.addPageTemplates.length > 0) {
-      return layoutSetting.addPageTemplates;
-    }
-
-    return [
-      {
-        id: '__default__',
-        name: 'Default',
-        title: layoutSetting.addPageDefaultTitle || '',
-        values: {},
-      },
-    ];
-  }, [layoutSetting.addPageDefaultTitle, layoutSetting.addPageTemplates]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState(
-    () => templates[0]?.id || '__default__'
-  );
+  const templates = layoutSetting.addPageTemplates;
+  const [selectedTemplateId, setSelectedTemplateId] = useState(EMPTY_TEMPLATE_ID);
   const activeTemplate =
-    templates.find((template) => template.id === selectedTemplateId) || templates[0];
-  const defaultTitle = activeTemplate?.title || '';
+    selectedTemplateId === EMPTY_TEMPLATE_ID
+      ? null
+      : templates.find((template) => template.id === selectedTemplateId) || null;
   const primaryOptions = useMemo(() => {
     if (!primaryField) return [];
     if (primaryType !== FieldType.SingleSelect && primaryType !== FieldType.MultiSelect) return [];
     return parseSelectOptionTypeOptions(primaryField)?.options || [];
   }, [primaryField, primaryType]);
-  const [primaryValue, setPrimaryValue] = useState(() =>
-    resolvePrimaryValue(defaultTitle, primaryType, primaryOptions)
-  );
 
-  useEffect(() => {
-    setPrimaryValue((prev) => {
-      if (primaryType === FieldType.SingleSelect || primaryType === FieldType.MultiSelect) {
-        if (prev && primaryOptions.some((option) => option.id === prev)) return prev;
-      } else if (prev) {
-        return prev;
-      }
-
-      return resolvePrimaryValue(defaultTitle, primaryType, primaryOptions);
-    });
-  }, [defaultTitle, primaryOptions, primaryType]);
-  const selectedFields = useMemo<SelectedField[]>(() => {
+  const getFieldsForTemplate = (template: CalendarPageTemplate | null) => {
     if (!fieldsMap) return [];
 
-    return layoutSetting.addPageFieldIds
+    const fieldIds =
+      template?.fields !== undefined ? template.fields : layoutSetting.addPageFieldIds;
+
+    return fieldIds
       .filter((id) => id !== primaryFieldId && id !== dateFieldId)
       .map((id) => {
         const field = fieldsMap.get(id);
@@ -171,23 +154,42 @@ export function QuickAddPanel({
         };
       })
       .filter((field): field is SelectedField => Boolean(field));
-  }, [dateFieldId, fieldsMap, layoutSetting.addPageFieldIds, primaryFieldId, properties]);
-  const [values, setValues] = useState<Record<string, string | boolean>>(() =>
-    buildTemplateValues(activeTemplate, selectedFields)
+  };
+
+  const selectedFields = useMemo(
+    () => getFieldsForTemplate(activeTemplate),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeTemplate, layoutSetting.addPageFieldIds, fieldsMap, properties, primaryFieldId, dateFieldId]
   );
-  useEffect(() => {
-    if (!templates.some((template) => template.id === selectedTemplateId)) {
-      const first = templates[0];
-
-      setSelectedTemplateId(first?.id || '__default__');
-      setPrimaryValue(resolvePrimaryValue(first?.title || '', primaryType, primaryOptions));
-      setValues(buildTemplateValues(first, selectedFields));
-    }
-  }, [primaryOptions, primaryType, selectedFields, selectedTemplateId, templates]);
-
+  const [primaryValue, setPrimaryValue] = useState('');
+  const [values, setValues] = useState<Record<string, string | boolean>>(() =>
+    buildTemplateValues(null, getFieldsForTemplate(null))
+  );
   const [submitting, setSubmitting] = useState(false);
   const onNewRow = useNewRowDispatch();
-  const { onRendered } = useDatabaseContext();
+  const { onRendered } = context;
+
+  useEffect(() => {
+    if (selectedTemplateId !== EMPTY_TEMPLATE_ID && !templates.some((template) => template.id === selectedTemplateId)) {
+      setSelectedTemplateId(EMPTY_TEMPLATE_ID);
+      setPrimaryValue('');
+      setValues(buildTemplateValues(null, getFieldsForTemplate(null)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTemplateId, templates]);
+
+  useEffect(() => {
+    setPrimaryValue((prev) => {
+      if (primaryType === FieldType.SingleSelect || primaryType === FieldType.MultiSelect) {
+        if (prev && primaryOptions.some((option) => option.id === prev)) return prev;
+      } else if (prev) {
+        return prev;
+      }
+
+      return resolvePrimaryValue(activeTemplate?.title || '', primaryType, primaryOptions);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTemplate?.id, activeTemplate?.title, primaryOptions, primaryType]);
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -209,15 +211,71 @@ export function QuickAddPanel({
 
   const applyTemplate = (templateId: string) => {
     const template =
-      templates.find((item) => item.id === templateId) || templates[0];
+      templateId === EMPTY_TEMPLATE_ID
+        ? null
+        : templates.find((item) => item.id === templateId) || null;
 
-    setSelectedTemplateId(template?.id || '__default__');
+    setSelectedTemplateId(template?.id || EMPTY_TEMPLATE_ID);
     setPrimaryValue(resolvePrimaryValue(template?.title || '', primaryType, primaryOptions));
-    setValues(buildTemplateValues(template, selectedFields));
+    setValues(buildTemplateValues(template, getFieldsForTemplate(template)));
+  };
+
+  const applyTemplateDocumentContent = async (rowId: string, content: string) => {
+    const documentId = getMetaIdMap(rowId).get(RowMetaKey.DocumentId);
+
+    if (!documentId || !context.createOrphanedView || !context.loadView) return;
+
+    await context.createOrphanedView({ document_id: documentId });
+    const doc = await context.loadView(documentId, true);
+    const document = doc?.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.document);
+
+    if (!document) return;
+
+    const blocks = document.get('blocks') as Y.Map<Y.Map<unknown>> | undefined;
+    const meta = document.get('meta') as Y.Map<unknown> | undefined;
+    const textMap = meta?.get('text_map') as Y.Map<unknown> | undefined;
+    const childrenMap = meta?.get('children_map') as Y.Map<unknown> | undefined;
+    const pageId = document.get('page_id') as string | undefined;
+
+    if (!blocks || !textMap) return;
+
+    const childIdsRaw = pageId ? childrenMap?.get(pageId) : undefined;
+    const childIds = Array.isArray(childIdsRaw)
+      ? childIdsRaw
+      : (childIdsRaw as { toJSON?: () => unknown } | undefined)?.toJSON?.();
+    let target: Y.Text | null = null;
+
+    if (Array.isArray(childIds)) {
+      for (const id of childIds) {
+        const block = blocks.get(String(id));
+
+        if (block?.get('ty') === 'paragraph') {
+          const candidate = textMap.get(String(block.get('external_id')));
+
+          if (candidate instanceof Y.Text) {
+            target = candidate;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!target) {
+      textMap.forEach((value) => {
+        if (!target && value instanceof Y.Text) {
+          target = value;
+        }
+      });
+    }
+
+    if (target) {
+      target.delete(0, target.length);
+      target.insert(0, content);
+    }
   };
 
   const panelWidth = 300;
-  const maxPanelHeight = Math.min(480, window.innerHeight - 24);
+  const maxPanelHeight = Math.min(520, window.innerHeight - 24);
   const left = Math.max(12, Math.min(position.x, window.innerWidth - panelWidth - 12));
   const top = Math.max(12, Math.min(position.y, window.innerHeight - maxPanelHeight - 12));
 
@@ -266,7 +324,20 @@ export function QuickAddPanel({
         cellsData[field.id] = value.trim();
       });
 
-      await onNewRow({ cellsData, tailing: true });
+      const rowId = await onNewRow({
+        cellsData,
+        tailing: true,
+        icon: activeTemplate?.icon || undefined,
+      });
+
+      if (activeTemplate?.content?.trim()) {
+        try {
+          await applyTemplateDocumentContent(rowId, activeTemplate.content.trim());
+        } catch (e) {
+          console.error('Failed to apply template content', e);
+        }
+      }
+
       onRendered?.();
       onClose();
     } catch (e) {
@@ -287,7 +358,10 @@ export function QuickAddPanel({
       onClick={(e) => e.stopPropagation()}
     >
       <div className='mb-2 flex items-center justify-between gap-2'>
-        <div className='text-sm font-medium'>Add page</div>
+        <div className='flex items-center gap-1.5 text-sm font-medium'>
+          {activeTemplate?.icon && <span>{activeTemplate.icon}</span>}
+          <span>Add page</span>
+        </div>
         <div className='truncate text-xs text-text-secondary'>{dateLabel}</div>
       </div>
 
@@ -298,7 +372,7 @@ export function QuickAddPanel({
       </div>
 
       <div className='flex flex-col gap-2.5'>
-        {templates.length > 1 && (
+        {templates.length > 0 && (
           <label className='flex flex-col gap-1 text-xs text-text-secondary'>
             <span>Template</span>
             <select
@@ -307,8 +381,10 @@ export function QuickAddPanel({
               onChange={(e) => applyTemplate(e.target.value)}
               className='h-8 w-full rounded-300 border border-border-primary bg-background-primary px-2 text-sm text-text-primary outline-none focus:border-border-theme-thick'
             >
+              <option value={EMPTY_TEMPLATE_ID}>Empty page</option>
               {templates.map((template) => (
                 <option key={template.id} value={template.id}>
+                  {template.icon ? `${template.icon} ` : ''}
                   {template.name}
                 </option>
               ))}

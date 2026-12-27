@@ -1008,7 +1008,12 @@ export function useCalendarLayoutSetting() {
                 id: typeof item.id === 'string' ? item.id : `template-${index}`,
                 name: typeof item.name === 'string' ? item.name : `Template ${index + 1}`,
                 title: typeof item.title === 'string' ? item.title : '',
+                icon: typeof item.icon === 'string' ? item.icon : '',
+                fields: Array.isArray(item.fields)
+                  ? item.fields.filter((fieldId: unknown) => typeof fieldId === 'string')
+                  : undefined,
                 values: item.values && typeof item.values === 'object' ? item.values : {},
+                content: typeof item.content === 'string' ? item.content : '',
               }));
           }
         }

@@ -1287,6 +1287,7 @@ export function useNewRowDispatch() {
       beforeRowId,
       cellsData,
       tailing = false,
+      icon,
     }: {
       beforeRowId?: string;
       cellsData?: Record<
@@ -1299,6 +1300,7 @@ export function useNewRowDispatch() {
         }
       >;
       tailing?: boolean;
+      icon?: string;
     }) => {
       if (!createRow) {
         throw new Error('No createRow function');
@@ -1392,6 +1394,15 @@ export function useNewRowDispatch() {
 
             cells.set(fieldId, cell);
           });
+        }
+
+        if (icon?.trim()) {
+          const rowMeta = rowSharedRoot.get(YjsEditorKey.meta);
+          const iconKey = getMetaIdMap(rowId).get(RowMetaKey.IconId);
+
+          if (rowMeta && iconKey) {
+            rowMeta.set(iconKey, icon.trim());
+          }
         }
 
         row.set(YjsDatabaseKey.last_modified, String(dayjs().unix()));
