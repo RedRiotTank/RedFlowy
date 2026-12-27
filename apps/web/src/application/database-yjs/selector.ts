@@ -40,6 +40,7 @@ import {
 import { renderDate } from '@/utils/time';
 
 import {
+  CalendarDocumentTemplate,
   CalendarLayoutSetting,
   CalendarPageTemplate,
   FieldType,
@@ -863,6 +864,10 @@ export interface CalendarEvent {
   end?: Date;
   id: string;
   allDay?: boolean;
+  templatePageId?: string;
+  templateName?: string;
+  virtualDate?: string;
+  virtualTemplate?: boolean;
 }
 
 export function useCalendarEventsSelector() {
@@ -947,11 +952,18 @@ export function useCalendarEventsSelector() {
         return dayjsResult.toDate();
       };
 
+      const rowDoc = rows[row.id];
+      const templatePageId = rowDoc
+        ?.getMap(YjsEditorKey.data_section)
+        ?.get(YjsEditorKey.meta)
+        ?.get('calendar_template_page_id') as string | undefined;
+
       newEvents.push({
         id: `${row.id}:${filedId}`,
         start: getDate(value.data),
         end: value.endTimestamp && value.isRange ? getDate(value.endTimestamp) : getDate(value.data),
         allDay: !value.includeTime,
+        templatePageId,
       });
     });
 
@@ -975,6 +987,9 @@ export function useCalendarLayoutSetting() {
     addPageFieldIds: [],
     addPageDefaultTitle: '',
     addPageTemplates: [],
+    documentTemplates: [],
+    previewFieldIds: [],
+    showTemplateProgress: true,
   });
 
   useEffect(() => {
@@ -1021,6 +1036,46 @@ export function useCalendarLayoutSetting() {
         addPageTemplates = [];
       }
 
+      let documentTemplates: CalendarDocumentTemplate[] = [];
+
+      try {
+        const raw = layoutSetting?.get(YjsDatabaseKey.document_templates);
+
+        if (raw) {
+          const parsed = JSON.parse(String(raw));
+
+          if (Array.isArray(parsed)) {
+            documentTemplates = parsed
+              .filter((item) => item && typeof item === 'object' && typeof item.pageId === 'string')
+              .map((item, index) => ({
+                id: typeof item.id === 'string' ? item.id : `doc-template-${index}`,
+                pageId: item.pageId,
+                name: typeof item.name === 'string' ? item.name : '',
+                defaultForAllDays: Boolean(item.defaultForAllDays),
+                showProgress: item.showProgress !== false,
+              }));
+          }
+        }
+      } catch (e) {
+        documentTemplates = [];
+      }
+
+      let previewFieldIds: string[] = [];
+
+      try {
+        const raw = layoutSetting?.get(YjsDatabaseKey.calendar_preview_field_ids);
+
+        if (raw) {
+          const parsed = JSON.parse(String(raw));
+
+          if (Array.isArray(parsed)) {
+            previewFieldIds = parsed.filter((id) => typeof id === 'string');
+          }
+        }
+      } catch (e) {
+        previewFieldIds = [];
+      }
+
       setSetting({
         fieldId: layoutSetting?.get(YjsDatabaseKey.field_id) as string,
         firstDayOfWeek: Number(layoutSetting?.get(YjsDatabaseKey.first_day_of_week)),
@@ -1031,6 +1086,12 @@ export function useCalendarLayoutSetting() {
         addPageFieldIds,
         addPageDefaultTitle: String(layoutSetting?.get(YjsDatabaseKey.default_title) || ''),
         addPageTemplates,
+        documentTemplates,
+        previewFieldIds,
+        showTemplateProgress:
+          layoutSetting?.get(YjsDatabaseKey.show_template_progress) === undefined
+            ? true
+            : Boolean(layoutSetting?.get(YjsDatabaseKey.show_template_progress)),
       });
     };
 

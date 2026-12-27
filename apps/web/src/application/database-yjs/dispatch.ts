@@ -20,6 +20,7 @@ import {
 import {
   AITranslateLanguage,
   CalculationType,
+  CalendarDocumentTemplate,
   CalendarLayout,
   CalendarPageTemplate,
   DateGroupCondition,
@@ -1288,6 +1289,7 @@ export function useNewRowDispatch() {
       cellsData,
       tailing = false,
       icon,
+      templatePageId,
     }: {
       beforeRowId?: string;
       cellsData?: Record<
@@ -1301,6 +1303,7 @@ export function useNewRowDispatch() {
       >;
       tailing?: boolean;
       icon?: string;
+      templatePageId?: string;
     }) => {
       if (!createRow) {
         throw new Error('No createRow function');
@@ -1396,13 +1399,18 @@ export function useNewRowDispatch() {
           });
         }
 
-        if (icon?.trim()) {
-          const rowMeta = rowSharedRoot.get(YjsEditorKey.meta);
+        const rowMeta = rowSharedRoot.get(YjsEditorKey.meta);
+
+        if (icon?.trim() && rowMeta) {
           const iconKey = getMetaIdMap(rowId).get(RowMetaKey.IconId);
 
-          if (rowMeta && iconKey) {
+          if (iconKey) {
             rowMeta.set(iconKey, icon.trim());
           }
+        }
+
+        if (templatePageId && rowMeta) {
+          rowMeta.set('calendar_template_page_id', templatePageId);
         }
 
         row.set(YjsDatabaseKey.last_modified, String(dayjs().unix()));
@@ -2156,6 +2164,9 @@ function generateCalendarLayoutSettings(fieldOrders: YDatabaseFieldOrders, datab
   layoutSetting.set(YjsDatabaseKey.add_page_field_ids, '[]');
   layoutSetting.set(YjsDatabaseKey.default_title, '');
   layoutSetting.set(YjsDatabaseKey.add_page_templates, '[]');
+  layoutSetting.set(YjsDatabaseKey.document_templates, '[]');
+  layoutSetting.set(YjsDatabaseKey.calendar_preview_field_ids, '[]');
+  layoutSetting.set(YjsDatabaseKey.show_template_progress, true);
   layoutSettings.set('2', layoutSetting);
   return layoutSettings;
 }
@@ -2259,6 +2270,75 @@ export function useUpdateCalendarDefaultTitleDispatch() {
   return useCallback(
     (title: string) => update(YjsDatabaseKey.default_title, title),
     [update]
+  );
+}
+
+export function useUpdateCalendarDocumentTemplatesDispatch() {
+  const view = useDatabaseView();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (templates: CalendarDocumentTemplate[]) => {
+      if (!view) return;
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            const setting = ensureCalendarLayoutSetting(view);
+
+            setting.set(YjsDatabaseKey.document_templates, JSON.stringify(templates));
+          },
+        ],
+        'updateCalendarDocumentTemplates'
+      );
+    },
+    [sharedRoot, view]
+  );
+}
+
+export function useUpdateCalendarPreviewFieldIdsDispatch() {
+  const view = useDatabaseView();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (fieldIds: string[]) => {
+      if (!view) return;
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            const setting = ensureCalendarLayoutSetting(view);
+
+            setting.set(YjsDatabaseKey.calendar_preview_field_ids, JSON.stringify(fieldIds));
+          },
+        ],
+        'updateCalendarPreviewFieldIds'
+      );
+    },
+    [sharedRoot, view]
+  );
+}
+
+export function useUpdateCalendarShowTemplateProgressDispatch() {
+  const view = useDatabaseView();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (show: boolean) => {
+      if (!view) return;
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            const setting = ensureCalendarLayoutSetting(view);
+
+            setting.set(YjsDatabaseKey.show_template_progress, show);
+          },
+        ],
+        'updateCalendarShowTemplateProgress'
+      );
+    },
+    [sharedRoot, view]
   );
 }
 

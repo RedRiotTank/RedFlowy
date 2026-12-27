@@ -62,6 +62,14 @@ export enum CalendarLayout {
   DayLayout = 2,
 }
 
+export interface CalendarDocumentTemplate {
+  id: string;
+  pageId: string;
+  name?: string;
+  defaultForAllDays?: boolean;
+  showProgress?: boolean;
+}
+
 export interface CalendarPageTemplate {
   id: string;
   name: string;
@@ -82,6 +90,9 @@ export interface CalendarLayoutSetting {
   addPageFieldIds: string[];
   addPageDefaultTitle: string;
   addPageTemplates: CalendarPageTemplate[];
+  documentTemplates: CalendarDocumentTemplate[];
+  previewFieldIds: string[];
+  showTemplateProgress: boolean;
 }
 
 export enum RowMetaKey {

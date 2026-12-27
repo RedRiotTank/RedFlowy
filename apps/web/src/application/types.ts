@@ -385,6 +385,9 @@ export enum YjsDatabaseKey {
   add_page_field_ids = 'add_page_field_ids',
   default_title = 'default_title',
   add_page_templates = 'add_page_templates',
+  document_templates = 'document_templates',
+  calendar_preview_field_ids = 'calendar_preview_field_ids',
+  show_template_progress = 'show_template_progress',
   icon = 'icon',
   is_inline = 'is_inline',
   auto_fill = 'auto_fill',
@@ -625,10 +628,17 @@ export interface YDatabaseCalendarLayoutSetting extends Y.Map<unknown> {
   get(key: YjsDatabaseKey.show_week_numbers | YjsDatabaseKey.show_weekends): boolean;
 
   // eslint-disable-next-line @typescript-eslint/unified-signatures
-  get(key: YjsDatabaseKey.show_time_grid): boolean | undefined;
+  get(key: YjsDatabaseKey.show_time_grid | YjsDatabaseKey.show_template_progress): boolean | undefined;
 
   // eslint-disable-next-line @typescript-eslint/unified-signatures
-  get(key: YjsDatabaseKey.add_page_field_ids | YjsDatabaseKey.default_title | YjsDatabaseKey.add_page_templates): string | undefined;
+  get(
+    key:
+      | YjsDatabaseKey.add_page_field_ids
+      | YjsDatabaseKey.default_title
+      | YjsDatabaseKey.add_page_templates
+      | YjsDatabaseKey.document_templates
+      | YjsDatabaseKey.calendar_preview_field_ids
+  ): string | undefined;
 }
 
 export interface YDatabaseGroup extends Y.Map<unknown> {

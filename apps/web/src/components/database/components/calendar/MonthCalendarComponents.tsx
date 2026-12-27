@@ -1,11 +1,12 @@
 import dayjs from 'dayjs';
-import { createContext, useContext, useEffect, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import {
   CalendarEvent,
   FieldType,
   parseSelectOptionCellData,
+  useCalendarLayoutSetting,
   useCellSelector,
   useDatabaseContext,
   useFieldSelector,
@@ -15,20 +16,26 @@ import {
 import { YjsDatabaseKey } from '@/application/types';
 import Event from '@/components/database/components/calendar/event/Event';
 import { Button } from '@/components/ui/button';
+import { useCalendarEntryCreator } from '@/components/database/calendar/useCalendarEntryCreator';
 
 export const MonthCalendarInteractionContext = createContext<{
   onShowDay: (date: Date) => void;
 } | null>(null);
 
 export function MonthEvent({ event }: { event: CalendarEvent }) {
+  const isVirtual = Boolean(event.virtualTemplate);
   const [rowId] = event.id.split(':');
   const primaryFieldId = usePrimaryFieldId();
-  const cell = useCellSelector({ rowId, fieldId: primaryFieldId || '' });
+  const cell = useCellSelector({ rowId: isVirtual ? '' : rowId, fieldId: primaryFieldId || '' });
   const { field: primaryField } = useFieldSelector(primaryFieldId || '');
-  const meta = useRowMetaSelector(rowId);
+  const meta = useRowMetaSelector(isVirtual ? '' : rowId);
   const navigateToRow = useDatabaseContext().navigateToRow;
+  const layoutSetting = useCalendarLayoutSetting();
+  const { createTemplateEntry } = useCalendarEntryCreator();
+  const [busy, setBusy] = useState(false);
 
   const title = useMemo(() => {
+    if (isVirtual) return event.templateName || 'Untitled';
     if (!cell || cell.data === undefined || cell.data === null) return '';
     const fieldType = primaryField
       ? (Number(primaryField.get(YjsDatabaseKey.type)) as FieldType)
@@ -42,9 +49,37 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
     }
 
     return Array.isArray(cell.data) ? cell.data.join(', ') : String(cell.data);
-  }, [cell, primaryField]);
+  }, [cell, event.templateName, isVirtual, primaryField]);
 
   const label = title.replace(/\s+/g, ' ').trim() || 'Untitled';
+
+  const handleOpen = async (e: { stopPropagation: () => void; preventDefault?: () => void }) => {
+    e.stopPropagation();
+    if (isVirtual) {
+      if (busy || !event.templatePageId) return;
+      setBusy(true);
+      try {
+        const template = layoutSetting.documentTemplates.find(
+          (item) => item.pageId === event.templatePageId
+        ) || {
+          id: event.templatePageId,
+          pageId: event.templatePageId,
+          name: event.templateName || 'Untitled',
+        };
+
+        await createTemplateEntry({
+          date: event.start || new Date(),
+          template,
+          templateName: event.templateName || template.name,
+        });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    navigateToRow?.(rowId);
+  };
 
   return (
     <div
@@ -52,20 +87,19 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
       tabIndex={0}
       title={label}
       onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        navigateToRow?.(rowId);
-      }}
+      onClick={(e) => void handleOpen(e)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           e.stopPropagation();
-          navigateToRow?.(rowId);
+          void handleOpen(e);
         }
       }}
-      className='flex min-w-0 cursor-pointer items-center gap-1.5 truncate rounded-200 border border-border-primary bg-background-primary px-1.5 py-[2px] text-[11px] leading-4 text-text-primary shadow-xs transition-colors hover:bg-fill-content-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-border-theme-thick'
+      className={`flex min-w-0 cursor-pointer items-center gap-1.5 truncate rounded-200 border border-border-primary bg-background-primary px-1.5 py-[2px] text-[11px] leading-4 text-text-primary shadow-xs transition-colors hover:bg-fill-content-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-border-theme-thick ${busy ? 'opacity-60' : ''}`}
     >
-      {meta?.icon ? (
+      {isVirtual ? (
+        <span className='shrink-0 text-[10px] text-text-tertiary'>◆</span>
+      ) : meta?.icon ? (
         <span className='shrink-0 text-xs leading-none'>{meta.icon}</span>
       ) : (
         <span className='h-1.5 w-1.5 shrink-0 rounded-full bg-fill-theme-thick' />

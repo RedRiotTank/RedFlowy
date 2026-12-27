@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar as BigCalendar } from 'react-big-calendar';
 
 import {
+  CalendarEvent,
   FieldType,
   CalendarLayout,
   useDatabase,
@@ -167,6 +168,61 @@ export function Calendar() {
     []
   );
 
+  const defaultTemplate = layoutSetting.documentTemplates.find((template) => template.defaultForAllDays);
+
+  const virtualEvents = useMemo(() => {
+    if (!defaultTemplate) return [];
+
+    const firstDay = layoutSetting.firstDayOfWeek;
+    const current = dayjs(currentDate).startOf('day');
+    const days: dayjs.Dayjs[] = [];
+
+    if (calendarView === 'day') {
+      days.push(current);
+    } else if (calendarView === 'week') {
+      const offset = (current.day() - firstDay + 7) % 7;
+      const weekStart = current.subtract(offset, 'day');
+
+      for (let i = 0; i < 7; i++) days.push(weekStart.add(i, 'day'));
+    } else {
+      const monthStart = current.startOf('month');
+      const monthEnd = current.endOf('month').startOf('day');
+      const startOffset = (monthStart.day() - firstDay + 7) % 7;
+      const gridStart = monthStart.subtract(startOffset, 'day');
+      const endOffset = (monthEnd.day() - firstDay + 7) % 7;
+      const gridEnd = monthEnd.add(6 - endOffset, 'day');
+
+      for (let day = gridStart; !day.isAfter(gridEnd, 'day'); day = day.add(1, 'day')) {
+        days.push(day);
+      }
+    }
+
+    const existingDates = new Set(
+      events
+        .filter((event) => event.templatePageId === defaultTemplate.pageId && event.start)
+        .map((event) => dayjs(event.start).format('YYYY-MM-DD'))
+    );
+
+    return days
+      .filter((day) => !existingDates.has(day.format('YYYY-MM-DD')))
+      .map((day) => {
+        const dateStr = day.format('YYYY-MM-DD');
+
+        return {
+          id: `virtual:${defaultTemplate.pageId}:${dateStr}`,
+          start: day.toDate(),
+          end: day.toDate(),
+          allDay: true,
+          templatePageId: defaultTemplate.pageId,
+          templateName: defaultTemplate.name || 'Untitled',
+          virtualDate: dateStr,
+          virtualTemplate: true,
+        } satisfies CalendarEvent;
+      });
+  }, [calendarView, currentDate, defaultTemplate, events, layoutSetting.firstDayOfWeek]);
+
+  const displayEvents = useMemo(() => [...events, ...virtualEvents], [events, virtualEvents]);
+
   const useTimeGrid = calendarView !== 'month' && layoutSetting.showTimeGrid;
 
   return (
@@ -200,7 +256,7 @@ export function Calendar() {
       {calendarView === 'month' || useTimeGrid ? (
         <BigCalendar
           components={calendarView === 'month' ? monthCalendarComponents : timeGridCalendarComponents}
-          events={events}
+          events={displayEvents}
           views={['month', 'week', 'day']}
           view={calendarView}
           date={currentDate}
@@ -234,7 +290,7 @@ export function Calendar() {
         <CalendarBoard
           date={currentDate}
           view={calendarView === 'day' ? 'day' : 'week'}
-          events={events}
+          events={displayEvents}
           firstDayOfWeek={layoutSetting.firstDayOfWeek}
           onAddAt={openQuickAdd}
         />
@@ -254,7 +310,7 @@ export function Calendar() {
       {dayPanelDate && (
         <DayEventsPanel
           date={dayPanelDate}
-          events={events}
+          events={displayEvents}
           onClose={() => setDayPanelDate(null)}
         />
       )}
