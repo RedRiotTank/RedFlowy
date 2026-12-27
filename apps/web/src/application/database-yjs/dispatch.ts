@@ -2,9 +2,11 @@ import dayjs from 'dayjs';
 import { countBy } from 'lodash-es';
 import { nanoid } from 'nanoid';
 import { useCallback, useMemo } from 'react';
+import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 import * as Y from 'yjs';
 
+import { getCalendarDateFieldDeleteBlockReason } from '@/application/database-yjs/calendarFieldGuard';
 import { parseYDatabaseDateTimeCellToCell } from '@/application/database-yjs/cell.parse';
 import {
   useCreateRow,
@@ -1164,6 +1166,13 @@ export function useDeletePropertyDispatch() {
 
   return useCallback(
     (fieldId: string) => {
+      const blockReason = getCalendarDateFieldDeleteBlockReason(database, fieldId);
+
+      if (blockReason) {
+        toast.error(blockReason);
+        return;
+      }
+
       executeOperationWithAllViews(
         sharedRoot,
         database,

@@ -1,3 +1,5 @@
+import { useDatabase } from '@/application/database-yjs/context';
+import { getCalendarDateFieldDeleteBlockReason } from '@/application/database-yjs/calendarFieldGuard';
 import { useDeletePropertyDispatch } from '@/application/database-yjs/dispatch';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,7 +18,9 @@ export function DeletePropertyConfirm ({ open, onClose, fieldId }: {
   fieldId: string;
 }) {
   const { t } = useTranslation();
+  const database = useDatabase();
   const deleteDispatch = useDeletePropertyDispatch();
+  const deleteBlockReason = open ? getCalendarDateFieldDeleteBlockReason(database, fieldId) : null;
 
   return (
     <Dialog
@@ -39,7 +43,7 @@ export function DeletePropertyConfirm ({ open, onClose, fieldId }: {
           <DialogTitle>{t('grid.field.delete')}</DialogTitle>
         </DialogHeader>
         <DialogDescription>
-          {t('grid.field.deleteFieldPromptMessage')}
+          {deleteBlockReason || t('grid.field.deleteFieldPromptMessage')}
         </DialogDescription>
         <DialogFooter>
           <Button
@@ -50,7 +54,9 @@ export function DeletePropertyConfirm ({ open, onClose, fieldId }: {
           </Button>
           <Button
             variant={'destructive'}
+            disabled={Boolean(deleteBlockReason)}
             onClick={() => {
+              if (deleteBlockReason) return;
               deleteDispatch(fieldId);
               onClose();
             }}

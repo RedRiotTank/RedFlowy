@@ -310,6 +310,10 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - Restored **Settings → Calendar → Calendar preview properties** as a single per-view list of real database fields (for example Date or columns created manually in the table). Those toggles now affect only database property values shown on calendar cards and never filter or alter the document `todo_list` blocks previewed from templates or rows.
    - Calendar cards continue to render and toggle the `todo_list` blocks stored in each row's document and compute the completion ring from those document blocks. Existing template rows and empty pages stay document-first pages in Calendar view. Demo cleanup removed the mistakenly created Habit Tracker columns Deporte, Dieta, Escribir, Leer, Meditar, Pasos, Progress, Rezar, and comerrrr, and pruned invalid calendar preview field references.
 
+25. **Protect calendar date properties from deletion (2026-12-27).**
+   - Added a calendar-field guard for property deletion: while any Calendar view is active, the Date property used by that Calendar view cannot be deleted, and the last Date property cannot be deleted while a Calendar view exists. The delete confirmation explains why the deletion is blocked and disables the Delete button; the deletion dispatch also re-checks the guard and shows an error toast as a safety net.
+   - Restored the accidentally deleted Date property in the demo Habit Tracker database (with its view visibility settings) and recovered available Date cell values, including assigning the creation day to recent test rows.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo
