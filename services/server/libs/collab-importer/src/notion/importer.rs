@@ -363,9 +363,23 @@ impl CSVRelation {
 }
 
 /// In-memory cache for CSV file content
+#[derive(Debug, Clone, Default)]
+struct CSVTableSummary {
+  headers: Vec<String>,
+  rows: Vec<HashMap<String, String>>,
+}
+
+impl CSVTableSummary {
+  fn has_all_headers(&self, headers: &[String]) -> bool {
+    headers
+      .iter()
+      .all(|header| self.headers.iter().any(|candidate| candidate == header))
+  }
+}
+
 #[derive(Default)]
 pub struct CSVContentCache {
-  cache: HashMap<PathBuf, Arc<Vec<HashSet<String>>>>,
+  cache: HashMap<PathBuf, Arc<CSVTableSummary>>,
 }
 
 impl CSVContentCache {
@@ -374,7 +388,7 @@ impl CSVContentCache {
   }
 
   /// Load and cache the content of the given CSV file
-  fn get_or_load(&mut self, file: &PathBuf) -> Result<Arc<Vec<HashSet<String>>>, Error> {
+  fn get_or_load(&mut self, file: &PathBuf) -> Result<Arc<CSVTableSummary>, Error> {
     if !self.cache.contains_key(file) {
       let content = self.load_csv(file)?;
       self.cache.insert(file.clone(), Arc::new(content));
@@ -382,25 +396,42 @@ impl CSVContentCache {
     Ok(self.cache.get(file).unwrap().clone())
   }
 
-  /// Load CSV content and return it as a vector of hash sets
-  fn load_csv(&self, file: &PathBuf) -> Result<Vec<HashSet<String>>, Error> {
+  fn load_csv(&self, file: &PathBuf) -> Result<CSVTableSummary, Error> {
     let mut reader = Reader::from_path(file)?;
-    let rows: Vec<HashSet<String>> = reader
-      .records()
-      .filter_map(|row| {
-        row.ok().map(|r| {
-          r.iter()
-            .filter(|cell| !cell.is_empty())
-            .map(extract_file_name_from_view_ref)
-            .collect::<HashSet<String>>()
-        })
-      })
-      .collect();
-    Ok(rows)
+    let headers = reader
+      .headers()?
+      .iter()
+      .map(|header| header.trim().to_string())
+      .collect::<Vec<_>>();
+
+    let mut rows = Vec::new();
+    for record in reader.records() {
+      let record = record?;
+      let mut row = HashMap::new();
+      for (index, header) in headers.iter().enumerate() {
+        if let Some(value) = record.get(index) {
+          let value = normalize_csv_cell(value);
+          if !value.is_empty() {
+            row.insert(header.clone(), value);
+          }
+        }
+      }
+      if !row.is_empty() {
+        rows.push(row);
+      }
+    }
+
+    Ok(CSVTableSummary { headers, rows })
   }
 }
 
-/// Main function to find parent-child CSV relationships with content caching
+/// Main function to find parent-child CSV relationships with content caching.
+///
+/// Notion exports linked views as partial CSVs and full databases as `*_all.csv` files.
+/// The same partial CSV filename can have rows that appear in more than one database
+/// (for example empty views, or relation cells that reference rows of another database).
+/// Matching headers and row values by column prevents those views from being mapped to the
+/// wrong database.
 fn find_parent_child_csv_relationships(dir: &PathBuf) -> Result<CSVRelation, anyhow::Error> {
   let mut parent_csvs = Vec::new();
   let mut child_csvs = Vec::new();
@@ -419,33 +450,136 @@ fn find_parent_child_csv_relationships(dir: &PathBuf) -> Result<CSVRelation, any
       }
     }
   }
+  parent_csvs.sort();
+  child_csvs.sort();
+
+  let mut csv_cache = CSVContentCache::new();
+  let mut parent_tables = HashMap::new();
+  for parent_csv in &parent_csvs {
+    parent_tables.insert(parent_csv.clone(), csv_cache.get_or_load(parent_csv)?);
+  }
+
+  let mut child_headers = HashMap::new();
+  let mut candidates: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
+  for child_csv in &child_csvs {
+    let child_table = csv_cache.get_or_load(child_csv)?;
+    child_headers.insert(child_csv.clone(), child_table.headers.len());
+    let matches = parent_csvs
+      .iter()
+      .filter(|parent_csv| {
+        parent_tables
+          .get(*parent_csv)
+          .is_some_and(|parent_table| are_rows_contained(parent_table, &child_table))
+      })
+      .cloned()
+      .collect::<Vec<_>>();
+    candidates.insert(child_csv.clone(), matches);
+  }
+
+  let mut resolved: HashMap<PathBuf, PathBuf> = HashMap::new();
+  for (child_csv, matches) in &candidates {
+    if matches.len() == 1 {
+      resolved.insert(child_csv.clone(), matches[0].clone());
+    }
+  }
+
+  let choose_best = |child_csv: &PathBuf, matches: &[PathBuf]| -> Option<PathBuf> {
+    let child_header_count = child_headers.get(child_csv).copied().unwrap_or_default();
+    matches
+      .iter()
+      .min_by_key(|parent_csv| {
+        let extra_columns = parent_tables
+          .get(*parent_csv)
+          .map(|table| table.headers.len().saturating_sub(child_header_count))
+          .unwrap_or(usize::MAX);
+        (extra_columns, (*parent_csv).clone())
+      })
+      .cloned()
+  };
+
+  // Ambiguous views (most often empty filtered views) inherit context from CSVs in the
+  // same page directory or one of its ancestor directories.
+  loop {
+    let mut changed = false;
+    let unresolved = candidates
+      .iter()
+      .filter(|(child_csv, matches)| matches.len() > 1 && !resolved.contains_key(*child_csv))
+      .map(|(child_csv, _)| child_csv.clone())
+      .collect::<Vec<_>>();
+    if unresolved.is_empty() {
+      break;
+    }
+
+    for child_csv in unresolved {
+      let Some(matches) = candidates.get(&child_csv) else {
+        continue;
+      };
+      if matches.is_empty() {
+        continue;
+      }
+
+      let mut filtered = matches.clone();
+      let mut ancestor = child_csv.parent();
+      while let Some(ancestor_dir) = ancestor {
+        let mut preferred = HashSet::new();
+        if let Ok(entries) = std::fs::read_dir(ancestor_dir) {
+          for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            if path == child_csv
+              || !path.is_file()
+              || path.extension().and_then(|ext| ext.to_str()) != Some("csv")
+            {
+              continue;
+            }
+            if let Some(target) = resolved.get(&path) {
+              preferred.insert(target.clone());
+            } else if let Some(path_matches) = candidates.get(&path) {
+              if path_matches.len() == 1 {
+                preferred.insert(path_matches[0].clone());
+              }
+            }
+          }
+        }
+        if !preferred.is_empty() {
+          let contextual = filtered
+            .iter()
+            .filter(|candidate| preferred.contains(*candidate))
+            .cloned()
+            .collect::<Vec<_>>();
+          if !contextual.is_empty() {
+            filtered = contextual;
+            break;
+          }
+        }
+        if ancestor_dir == dir.as_path() {
+          break;
+        }
+        ancestor = ancestor_dir.parent();
+      }
+
+      if let Some(best) = if filtered.len() == 1 {
+        filtered.first().cloned()
+      } else {
+        choose_best(&child_csv, &filtered)
+      } {
+        resolved.insert(child_csv, best);
+        changed = true;
+      }
+    }
+
+    if !changed {
+      break;
+    }
+  }
 
   let mut csv_map: HashMap<String, PathBuf> = HashMap::new();
-  let mut csv_cache = CSVContentCache::new();
-
-  // Iterate over parent-child combinations
-  for parent_csv in &parent_csvs {
-    // Load parent CSV content into cache
-    let parent_rows = csv_cache.get_or_load(parent_csv)?;
-
-    for child_csv in &child_csvs {
-      // Load child CSV content into cache
-      let child_rows = csv_cache.get_or_load(child_csv)?;
-
-      // Check if child rows are contained in parent rows
-      let is_contained = are_rows_contained(parent_rows.as_ref(), child_rows.as_ref());
-      if is_contained {
-        if let Some(child_csv_str) = child_csv.to_str() {
-          let normalized_child_name = extract_file_name(child_csv_str);
-          csv_map.insert(normalized_child_name, parent_csv.clone());
-        }
-      } else {
-        // println!(
-        //   "{:?} is not contained in {:?}",
-        //   child_csv.file_name(),
-        //   parent_csv.file_name()
-        // );
-      }
+  for child_csv in child_csvs {
+    let Some(parent_csv) = resolved.get(&child_csv) else {
+      continue;
+    };
+    if let Some(child_csv_str) = child_csv.to_str() {
+      let normalized_child_name = extract_file_name(child_csv_str);
+      csv_map.insert(normalized_child_name, parent_csv.clone());
     }
   }
 
@@ -457,22 +591,28 @@ pub fn is_csv_contained_cached(
   file_b: &PathBuf,
   csv_cache: &mut CSVContentCache,
 ) -> Result<bool, anyhow::Error> {
-  let parent_rows = csv_cache.get_or_load(file_a)?;
-  let child_rows = csv_cache.get_or_load(file_b)?;
-  Ok(are_rows_contained(
-    parent_rows.as_ref(),
-    child_rows.as_ref(),
-  ))
+  let parent_table = csv_cache.get_or_load(file_a)?;
+  let child_table = csv_cache.get_or_load(file_b)?;
+  Ok(are_rows_contained(&parent_table, &child_table))
 }
 
-/// Check if all rows of child_rows are contained in parent_rows
-fn are_rows_contained(parent_rows: &[HashSet<String>], child_rows: &[HashSet<String>]) -> bool {
-  for row_b in child_rows {
-    if !parent_rows.iter().any(|row_a| row_b.is_subset(row_a)) {
-      return false;
-    }
+/// Check if every row of the child table appears in the parent table, matching values by
+/// column name. The child may contain only a subset of the parent's columns (a Notion view).
+fn are_rows_contained(parent_table: &CSVTableSummary, child_table: &CSVTableSummary) -> bool {
+  if child_table.rows.is_empty() {
+    return parent_table.has_all_headers(&child_table.headers) || child_table.headers.is_empty();
   }
-  true
+  if !parent_table.has_all_headers(&child_table.headers) {
+    return false;
+  }
+
+  child_table.rows.iter().all(|child_row| {
+    parent_table.rows.iter().any(|parent_row| {
+      child_row
+        .iter()
+        .all(|(header, value)| parent_row.get(header).is_some_and(|parent_value| parent_value == value))
+    })
+  })
 }
 
 /// Helper function to normalize strings and extract the file name from a path.
@@ -485,6 +625,17 @@ fn extract_file_name_from_view_ref(input: &str) -> String {
     }
   }
   input.to_string()
+}
+
+fn normalize_csv_cell(input: &str) -> String {
+  let trimmed = input.trim();
+  if trimmed.is_empty() {
+    String::new()
+  } else if trimmed.contains('(') {
+    extract_file_name_from_view_ref(trimmed)
+  } else {
+    trimmed.to_string()
+  }
 }
 
 fn extract_file_name(input: &str) -> String {
@@ -519,18 +670,18 @@ mod test_csv_relation {
 
   #[test]
   fn test_is_csv_contained_all_rows_match() -> Result<(), Box<dyn Error>> {
-    let header = vec!["Column1", "Column2", "Column3"];
     let file_a = create_temp_csv(vec![
-      header.clone(),
+      vec!["Column1", "Column2", "Column3"],
       vec!["apple", "banana", "cherry"],
       vec!["dog", "elephant", "frog"],
       vec!["1", "2", "3"],
     ]);
 
+    // Notion views can reorder columns, but values still belong to the same column.
     let file_b = create_temp_csv(vec![
-      header.clone(),
+      vec!["Column2", "Column1", "Column3"],
       vec!["banana", "apple", "cherry"],
-      vec!["dog", "frog", ""],
+      vec!["elephant", "dog", ""],
     ]);
 
     let mut csv_cache = CSVContentCache::new();
@@ -611,33 +762,64 @@ mod test_csv_relation {
   }
 
   #[test]
-  fn test_complex_csv_containment() -> Result<(), Box<dyn Error>> {
-    let header = vec!["Task", "Category", "Related Project", "Related Tasks"];
+  fn test_csv_containment_matches_by_header() -> Result<(), Box<dyn Error>> {
     let file_a = create_temp_csv(vec![
-      header.clone(),
+      vec!["Task", "Category", "Related Project"],
       vec![
         "Develop advertising plan",
         "Improvement, Marketing",
-        "Marketing campaign (Projects%20&%20Tasks%20104d4deadd2c805fb3abcaab6d3727e7/Projects%2058b8977d6e4444a98ec4d64176a071e5/Marketing%20campaign%2088ac0cea4cb245efb44d63ace0a37d1e.md)",
-        "Create social media plan (Projects%20&%20Tasks%20104d4deadd2c805fb3abcaab6d3727e7/Tasks%2076aaf8a4637542ed8175259692ca08bb/Create%20social%20media%20plan%204e70ea0b7d40427a9648bcf554a121f6.md), Create performance marketing plan (Projects%20&%20Tasks%20104d4deadd2c805fb3abcaab6d3727e7/Tasks%2076aaf8a4637542ed8175259692ca08bb/Create%20performance%20marketing%20plan%20b6aa6a9e9cc1446490984eaecc4930c7.md)",
+        "Marketing campaign (Projects%20&%20Tasks%20/Marketing%20campaign%2088ac0cea4cb245efb44d63ace0a37d1e.md)",
       ],
+      vec!["Create social media plan", "Marketing", "Marketing campaign"],
     ]);
 
     let file_b = create_temp_csv(vec![
-      header.clone(),
-      vec![
-        "Create social media plan",
-        "Develop advertising plan (../Tasks%2076aaf8a4637542ed8175259692ca08bb/Develop%20advertising%20plan%20a8e534ad763040029d0feb27fdb1820d.md)",
-        "Marketing campaign (Marketing%20campaign%2088ac0cea4cb245efb44d63ace0a37d1e.md)",
-        "Improvement, Marketing",
-      ],
+      vec!["Category", "Task"],
+      vec!["Improvement, Marketing", "Develop advertising plan"],
     ]);
 
     let mut csv_cache = CSVContentCache::new();
     assert!(
       is_csv_contained_cached(&file_a.to_path_buf(), &file_b.to_path_buf(), &mut csv_cache)?,
-      "File B should be contained in File A"
+      "A view with a subset of columns and rows should be contained in its database"
     );
+    Ok(())
+  }
+
+  #[test]
+  fn test_csv_containment_does_not_match_relation_values_in_other_columns() -> Result<(), Box<dyn Error>> {
+    // A view of Areas (Name = Empresa) must not be matched to Temas just because a relation
+    // column in Temas contains "Empresa".
+    let file_a = create_temp_csv(vec![
+      vec!["Name", "Area"],
+      vec!["Topic 1", "Empresa (Areas/Empresa%20abc.md)"],
+    ]);
+    let file_b = create_temp_csv(vec![vec!["Name"], vec!["Empresa"]]);
+
+    let mut csv_cache = CSVContentCache::new();
+    assert!(!is_csv_contained_cached(
+      &file_a.to_path_buf(),
+      &file_b.to_path_buf(),
+      &mut csv_cache
+    )?);
+    Ok(())
+  }
+
+  #[test]
+  fn test_empty_view_matches_headers_not_last_parent() -> Result<(), Box<dyn Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let parent_a = temp_dir.path().join("Areas 11111111111111111111111111111111_all.csv");
+    let parent_b = temp_dir.path().join("Temas 22222222222222222222222222222222_all.csv");
+    let child = temp_dir.path().join("Untitled 33333333333333333333333333333333.csv");
+    std::fs::write(&parent_a, "Name,Type\nArea 1,Area\n")?;
+    std::fs::write(&parent_b, "Name,Archive,Area\nTopic 1,No,Area 1\n")?;
+    std::fs::write(&child, "Name,Area\n")?;
+
+    let relation = find_parent_child_csv_relationships(&temp_dir.path().to_path_buf())?;
+    let resolved = relation
+      .get(&extract_file_name(child.to_str().unwrap()))
+      .cloned();
+    assert_eq!(resolved, Some(parent_b));
     Ok(())
   }
 

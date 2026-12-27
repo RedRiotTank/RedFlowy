@@ -134,8 +134,26 @@ impl NotionPage {
     search_view(&self.children, id)
   }
 
+  fn inline_database_view_ids(&self, external_link_views: &HashMap<String, NotionPage>) -> HashSet<String> {
+    let mut view_ids = HashSet::new();
+    for links in &self.external_links {
+      let Some(link) = links.last() else { continue };
+      let Some(view) = external_link_views.get(&link.id) else { continue };
+      if !view.notion_file.is_csv() {
+        continue;
+      }
+      // A link whose id differs from the database page id points at a linked database
+      // view (exported as a partial CSV), rather than at the database page itself.
+      if view.notion_id.as_deref() != Some(link.id.as_str()) {
+        view_ids.insert(view.view_id.clone());
+      }
+    }
+    view_ids
+  }
+
   pub async fn as_document(&self) -> Result<(Document, CollabResource), ImporterError> {
     let external_link_views = self.get_external_link_notion_view();
+    let inline_database_view_ids = self.inline_database_view_ids(&external_link_views);
     match &self.notion_file {
       NotionFile::Markdown { file_path, .. } => {
         let resource_paths = self.notion_file.upload_files();
@@ -196,6 +214,11 @@ impl NotionPage {
           object_id: self.view_id.clone(),
           files,
         };
+
+        let mut document_data = document.get_document_data()?;
+        if convert_inline_database_blocks(&mut document_data, &inline_database_view_ids) {
+          document = Document::create(&self.view_id, document_data, default_client_id())?;
+        }
 
         Ok((document, resource))
       },
@@ -687,6 +710,50 @@ impl NotionPage {
 }
 
 
+/// Replace paragraph blocks that represented Notion linked database views with real inline
+/// database blocks referencing the imported database view id.
+fn convert_inline_database_blocks(
+  document_data: &mut DocumentData,
+  inline_database_view_ids: &HashSet<String>,
+) -> bool {
+  let mut converted = false;
+  let mut text_ids_to_remove = Vec::new();
+  for (block_id, block) in document_data.blocks.iter_mut() {
+    if block.ty != "paragraph" {
+      continue;
+    }
+    let Some(view_id) = block
+      .data
+      .get("view_id")
+      .and_then(|value| value.as_str())
+      .map(|value| value.to_string())
+    else {
+      continue;
+    };
+    if !inline_database_view_ids.contains(&view_id) {
+      continue;
+    }
+
+    if let Some(external_id) = block.external_id.take() {
+      text_ids_to_remove.push(external_id);
+    }
+    block.ty = "grid".to_string();
+    block.data = HashMap::from([("view_id".to_string(), json!(view_id))]);
+    block.external_type = None;
+    text_ids_to_remove.push(block_id.clone());
+    converted = true;
+  }
+
+  if converted {
+    if let Some(text_map) = document_data.meta.text_map.as_mut() {
+      for text_id in text_ids_to_remove {
+        text_map.remove(&text_id);
+      }
+    }
+  }
+  converted
+}
+
 #[derive(Debug, Clone)]
 struct ImportedButton {
   label: String,
@@ -922,4 +989,77 @@ pub struct DatabaseImportContent {
   pub database: Database,
   pub row_documents: Vec<ImportedRowDocument>,
   pub resource: CollabResource,
+}
+
+
+#[cfg(test)]
+mod inline_database_tests {
+  use super::*;
+  use collab_document::blocks::{Block, DocumentMeta};
+
+  fn paragraph_block(id: &str, data: HashMap<String, serde_json::Value>) -> Block {
+    Block {
+      id: id.to_string(),
+      ty: "paragraph".to_string(),
+      parent: "root".to_string(),
+      children: "empty".to_string(),
+      external_id: Some(id.to_string()),
+      external_type: Some("text".to_string()),
+      data,
+    }
+  }
+
+  #[test]
+  fn converts_only_linked_database_view_paragraphs() {
+    let mut blocks = HashMap::new();
+    blocks.insert(
+      "db".to_string(),
+      paragraph_block(
+        "db",
+        HashMap::from([
+          ("view_id".to_string(), json!("database-view")),
+          ("parent_id".to_string(), json!("page")),
+        ]),
+      ),
+    );
+    blocks.insert(
+      "page".to_string(),
+      paragraph_block(
+        "page",
+        HashMap::from([
+          ("view_id".to_string(), json!("document-page")),
+          ("parent_id".to_string(), json!("page")),
+        ]),
+      ),
+    );
+    let mut document_data = DocumentData {
+      page_id: "page".to_string(),
+      blocks,
+      meta: DocumentMeta {
+        children_map: HashMap::new(),
+        text_map: Some(HashMap::from([
+          ("db".to_string(), "$".to_string()),
+          ("page".to_string(), "$".to_string()),
+        ])),
+      },
+    };
+
+    let inline_views = HashSet::from(["database-view".to_string()]);
+    assert!(convert_inline_database_blocks(&mut document_data, &inline_views));
+
+    let db = document_data.blocks.get("db").unwrap();
+    assert_eq!(db.ty, "grid");
+    assert_eq!(db.data.get("view_id").and_then(|v| v.as_str()), Some("database-view"));
+    assert!(!db.data.contains_key("parent_id"));
+    assert!(db.external_id.is_none());
+    assert!(db.external_type.is_none());
+
+    let page = document_data.blocks.get("page").unwrap();
+    assert_eq!(page.ty, "paragraph");
+    assert!(page.data.contains_key("view_id"));
+
+    let text_map = document_data.meta.text_map.as_ref().unwrap();
+    assert!(!text_map.contains_key("db"));
+    assert!(text_map.contains_key("page"));
+  }
 }
