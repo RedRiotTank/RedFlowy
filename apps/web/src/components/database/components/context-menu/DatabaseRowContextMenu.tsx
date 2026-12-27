@@ -7,6 +7,7 @@ import { ReactComponent as CopyIcon } from '@/assets/icons/copy.svg';
 import { ReactComponent as DeleteIcon } from '@/assets/icons/delete.svg';
 import { ReactComponent as DuplicateIcon } from '@/assets/icons/duplicate.svg';
 import { ReactComponent as OpenIcon } from '@/assets/icons/open.svg';
+import { ReactComponent as LinkArrowIcon } from '@/assets/icons/link_arrow.svg';
 import {
   AppContextMenu,
   AppContextMenuEntry,
@@ -27,6 +28,8 @@ export function DatabaseRowContextMenu({
   const deleteRow = useDeleteRowDispatch();
   const duplicateRow = useDuplicateRowDispatch();
   const [duplicating, setDuplicating] = useState(false);
+
+  const rowUrl = `${window.location.origin}/app/${workspaceId}/${viewId}?r=${rowId}`;
 
   const handleDuplicate = useCallback(async () => {
     if (!duplicateRow || duplicating) return;
@@ -51,6 +54,14 @@ export function DatabaseRowContextMenu({
         },
       },
       {
+        key: 'open-new-tab',
+        label: 'Open in new tab',
+        icon: <LinkArrowIcon />,
+        onSelect: () => {
+          window.open(rowUrl, '_blank', 'noopener,noreferrer');
+        },
+      },
+      {
         key: 'duplicate',
         label: 'Duplicate',
         icon: <DuplicateIcon />,
@@ -63,9 +74,7 @@ export function DatabaseRowContextMenu({
         label: 'Copy link',
         icon: <CopyIcon />,
         onSelect: async () => {
-          const url = `${window.location.origin}/app/${workspaceId}/${viewId}?r=${rowId}`;
-
-          await copyTextToClipboard(url);
+          await copyTextToClipboard(rowUrl);
           toast.success('Link copied to clipboard');
         },
       },
@@ -85,7 +94,7 @@ export function DatabaseRowContextMenu({
         },
       },
     ];
-  }, [deleteRow, duplicating, handleDuplicate, navigateToRow, readOnly, rowId, viewId, workspaceId]);
+  }, [deleteRow, duplicating, handleDuplicate, navigateToRow, readOnly, rowId, rowUrl, viewId, workspaceId]);
 
   return (
     <AppContextMenu

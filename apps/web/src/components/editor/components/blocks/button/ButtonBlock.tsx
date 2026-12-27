@@ -22,6 +22,9 @@ import {
   YSharedRoot,
 } from '@/application/types';
 import { ReactComponent as SettingsIcon } from '@/assets/icons/settings.svg';
+import { ReactComponent as DeleteIcon } from '@/assets/icons/delete.svg';
+import { ReactComponent as DuplicateIcon } from '@/assets/icons/duplicate.svg';
+import { ReactComponent as CopyIcon } from '@/assets/icons/copy.svg';
 import { ReactComponent as CloseIcon } from '@/assets/icons/close.svg';
 import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
 import { ReactComponent as LinkArrowIcon } from '@/assets/icons/link_arrow.svg';
@@ -38,6 +41,8 @@ import { EditorElementProps, ButtonNode } from '@/components/editor/editor.type'
 import { useEditorContext } from '@/components/editor/EditorContext';
 import { findView } from '@/components/_shared/outline/utils';
 import { notify } from '@/components/_shared/notify';
+import { AppContextMenu, AppContextMenuEntry, AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
+import { copyTextToClipboard } from '@/utils/copy';
 import { cn } from '@/lib/utils';
 
 const OPEN_MODE_LABELS: Record<ButtonOpenMode, string> = {
@@ -229,6 +234,7 @@ function ButtonBlockComponent(
   const [icon, setIcon] = useState(data.icon || '⚡');
   const [actions, setActions] = useState<ButtonAction[]>(data.actions || []);
   const [executing, setExecuting] = useState(false);
+  const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
 
   useEffect(() => {
     setLabel((data.label as string) || 'New button');
@@ -379,6 +385,65 @@ function ButtonBlockComponent(
     }
   }, [actions, context, databaseOptions, executing, label]);
 
+  const contextMenuItems = useMemo<AppContextMenuEntry[]>(() => {
+    return [
+      {
+        key: 'run',
+        label: 'Run button',
+        icon: <LinkArrowIcon />,
+        disabled: readOnly || executing || actions.length === 0,
+        loading: executing,
+        onSelect: executeButton,
+      },
+      {
+        key: 'configure',
+        label: 'Configure button',
+        icon: <SettingsIcon />,
+        disabled: readOnly,
+        onSelect: () => setOpen(true),
+      },
+      {
+        type: 'separator',
+        key: 'separator-button-edit',
+      },
+      {
+        key: 'duplicate',
+        label: 'Duplicate button',
+        icon: <DuplicateIcon />,
+        disabled: readOnly,
+        onSelect: () => {
+          CustomEditor.duplicateBlock(editor, node.blockId);
+        },
+      },
+      {
+        key: 'copy-link',
+        label: 'Copy link to button',
+        icon: <CopyIcon />,
+        onSelect: async () => {
+          const url = new URL(window.location.href);
+
+          url.searchParams.set('blockId', node.blockId);
+          await copyTextToClipboard(url.toString());
+          notify.success('Link copied to clipboard');
+        },
+      },
+      {
+        type: 'separator',
+        key: 'separator-button-delete',
+      },
+      {
+        key: 'delete',
+        label: 'Delete button',
+        icon: <DeleteIcon />,
+        destructive: true,
+        disabled: readOnly,
+        onSelect: () => {
+          CustomEditor.deleteBlock(editor, node.blockId);
+        },
+      },
+    ];
+  }, [actions.length, editor, executing, node.blockId, readOnly, executeButton]);
+
   return (
     <div
       {...attributes}
@@ -386,6 +451,11 @@ function ButtonBlockComponent(
       data-button-block={node.blockId}
       className={cn('relative my-1.5 flex w-fit max-w-full flex-col', attributes.className)}
       contentEditable={false}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setContextMenuPosition({ x: event.clientX, y: event.clientY });
+      }}
     >
       <div className='pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0'>{children}</div>
       <div className='group/button relative inline-flex w-fit max-w-full items-center'>
@@ -617,6 +687,13 @@ function ButtonBlockComponent(
           </PopoverContent>
         </Popover>
       </div>
+      <AppContextMenu
+        open={Boolean(contextMenuPosition)}
+        position={contextMenuPosition}
+        onClose={() => setContextMenuPosition(null)}
+        items={contextMenuItems}
+        testId='button-block-context-menu'
+      />
     </div>
   );
 }

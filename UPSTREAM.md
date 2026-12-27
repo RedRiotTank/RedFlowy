@@ -321,6 +321,10 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
 27. **Emoji and uploaded icons for database views (2026-12-27).**
    - Database view **Change icon** now offers the full icon picker with **Emoji**, **Icon** (Streamline), and **Upload** tabs, including custom image upload, matching page and space icon options. View tabs now render the chosen custom emoji, uploaded image, or Streamline icon instead of always showing the layout icon (falling back to the layout icon when no custom icon is set).
 
+28. **Context menu additions for configurable buttons and list rows (2026-12-27).**
+   - Configurable document **Button** blocks now have a right-click context menu with **Run button**, **Configure button** (opens its action editor), **Duplicate button**, **Copy link to button**, and **Delete button**; edit/delete actions respect read-only mode.
+   - Database row context menus (including **List** view rows and the calendar's No Date list) now also include **Open in new tab** alongside Open page, Duplicate, Copy link, and Delete, giving list items the full row action set.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo
