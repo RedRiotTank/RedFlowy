@@ -62,6 +62,13 @@ export enum CalendarLayout {
   DayLayout = 2,
 }
 
+export interface CalendarPageTemplate {
+  id: string;
+  name: string;
+  title: string;
+  values?: Record<string, string | boolean>;
+}
+
 export interface CalendarLayoutSetting {
   fieldId: string;
   firstDayOfWeek: number;
@@ -71,6 +78,7 @@ export interface CalendarLayoutSetting {
   showTimeGrid: boolean;
   addPageFieldIds: string[];
   addPageDefaultTitle: string;
+  addPageTemplates: CalendarPageTemplate[];
 }
 
 export enum RowMetaKey {

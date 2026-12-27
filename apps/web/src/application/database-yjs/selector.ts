@@ -41,6 +41,7 @@ import { renderDate } from '@/utils/time';
 
 import {
   CalendarLayoutSetting,
+  CalendarPageTemplate,
   FieldType,
   FieldVisibility,
   Filter,
@@ -973,6 +974,7 @@ export function useCalendarLayoutSetting() {
     showTimeGrid: false,
     addPageFieldIds: [],
     addPageDefaultTitle: '',
+    addPageTemplates: [],
   });
 
   useEffect(() => {
@@ -991,6 +993,29 @@ export function useCalendarLayoutSetting() {
         addPageFieldIds = [];
       }
 
+      let addPageTemplates: CalendarPageTemplate[] = [];
+
+      try {
+        const raw = layoutSetting?.get(YjsDatabaseKey.add_page_templates);
+
+        if (raw) {
+          const parsed = JSON.parse(String(raw));
+
+          if (Array.isArray(parsed)) {
+            addPageTemplates = parsed
+              .filter((item) => item && typeof item === 'object')
+              .map((item, index) => ({
+                id: typeof item.id === 'string' ? item.id : `template-${index}`,
+                name: typeof item.name === 'string' ? item.name : `Template ${index + 1}`,
+                title: typeof item.title === 'string' ? item.title : '',
+                values: item.values && typeof item.values === 'object' ? item.values : {},
+              }));
+          }
+        }
+      } catch (e) {
+        addPageTemplates = [];
+      }
+
       setSetting({
         fieldId: layoutSetting?.get(YjsDatabaseKey.field_id) as string,
         firstDayOfWeek: Number(layoutSetting?.get(YjsDatabaseKey.first_day_of_week)),
@@ -1000,6 +1025,7 @@ export function useCalendarLayoutSetting() {
         showTimeGrid: Boolean(layoutSetting?.get(YjsDatabaseKey.show_time_grid)),
         addPageFieldIds,
         addPageDefaultTitle: String(layoutSetting?.get(YjsDatabaseKey.default_title) || ''),
+        addPageTemplates,
       });
     };
 

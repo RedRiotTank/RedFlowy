@@ -384,6 +384,7 @@ export enum YjsDatabaseKey {
   show_time_grid = 'show_time_grid',
   add_page_field_ids = 'add_page_field_ids',
   default_title = 'default_title',
+  add_page_templates = 'add_page_templates',
   icon = 'icon',
   is_inline = 'is_inline',
   auto_fill = 'auto_fill',
@@ -627,7 +628,7 @@ export interface YDatabaseCalendarLayoutSetting extends Y.Map<unknown> {
   get(key: YjsDatabaseKey.show_time_grid): boolean | undefined;
 
   // eslint-disable-next-line @typescript-eslint/unified-signatures
-  get(key: YjsDatabaseKey.add_page_field_ids | YjsDatabaseKey.default_title): string | undefined;
+  get(key: YjsDatabaseKey.add_page_field_ids | YjsDatabaseKey.default_title | YjsDatabaseKey.add_page_templates): string | undefined;
 }
 
 export interface YDatabaseGroup extends Y.Map<unknown> {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import {
   FieldType,
@@ -9,7 +9,6 @@ import {
 } from '@/application/database-yjs';
 import {
   useUpdateCalendarAddPageFieldsDispatch,
-  useUpdateCalendarDefaultTitleDispatch,
   useUpdateCalendarShowTimeGridDispatch,
 } from '@/application/database-yjs/dispatch';
 import { DatabaseViewLayout, YjsDatabaseKey } from '@/application/types';
@@ -25,7 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ReactComponent as CalendarIcon } from '@/assets/icons/calendar.svg';
 
-function CalendarSettings() {
+function CalendarSettings({ onManageTemplates }: { onManageTemplates?: () => void }) {
   const view = useDatabaseView();
   const layout = Number(view?.get(YjsDatabaseKey.layout));
   const { properties } = usePropertiesSelector();
@@ -33,12 +32,6 @@ function CalendarSettings() {
   const setting = useCalendarLayoutSetting();
   const updateShowTimeGrid = useUpdateCalendarShowTimeGridDispatch();
   const updateAddPageFields = useUpdateCalendarAddPageFieldsDispatch();
-  const updateDefaultTitle = useUpdateCalendarDefaultTitleDispatch();
-  const [titleDraft, setTitleDraft] = useState(setting.addPageDefaultTitle);
-
-  useEffect(() => {
-    setTitleDraft(setting.addPageDefaultTitle);
-  }, [setting.addPageDefaultTitle]);
 
   const dateFieldId = useMemo(() => {
     const configured = setting.fieldId;
@@ -82,26 +75,15 @@ function CalendarSettings() {
             {setting.showTimeGrid && <DropdownMenuItemTick />}
           </DropdownMenuItem>
 
-          <DropdownMenuSeparator />
-
-          <div className='flex flex-col gap-1 px-2 py-1'>
-            <span className='text-xs text-text-tertiary'>Default title</span>
-            <input
-              value={titleDraft}
-              onChange={(event) => setTitleDraft(event.target.value)}
-              onBlur={() => updateDefaultTitle(titleDraft.trim())}
-              onKeyDown={(event) => {
-                event.stopPropagation();
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  updateDefaultTitle(titleDraft.trim());
-                  (event.target as HTMLInputElement).blur();
-                }
-              }}
-              placeholder='Untitled'
-              className='h-8 w-full rounded-300 border border-border-primary bg-background-primary px-2 text-sm text-text-primary outline-none focus:border-border-theme-thick'
-            />
-          </div>
+          <DropdownMenuItem
+            onSelect={(event) => {
+              event.preventDefault();
+              onManageTemplates?.();
+            }}
+          >
+            <span className='flex-1'>Page templates</span>
+            <span className='text-xs text-text-tertiary'>{setting.addPageTemplates.length}</span>
+          </DropdownMenuItem>
 
           <DropdownMenuSeparator />
 

@@ -36,7 +36,8 @@ $today-highlight-bg: transparent;
 
 .rbc-month-view {
   border: none;
-  height: fit-content;
+  height: auto;
+  flex: 0 0 auto;
 
   .rbc-month-row {
     border: 1px solid var(--border-primary);
@@ -91,11 +92,12 @@ html[thumbnail="true"] {
 
 .rbc-month-row {
   display: inline-table !important;
-  flex: 0 0 0 !important;
-  min-height: 97px !important;
-  height: fit-content;
+  flex: 0 0 118px !important;
+  min-height: 118px !important;
+  height: 118px !important;
   table-layout: fixed;
   width: 100%;
+  overflow: hidden;
 }
 
 .event-properties {
@@ -132,3 +134,30 @@ html[thumbnail="true"] {
 .rbc-time-view .rbc-time-slot { cursor: pointer; }
 
 .rbc-selected-cell { background-color: var(--fill-list-active) !important; }
+
+.rbc-month-row .rbc-row-content {
+  min-height: 0;
+}
+
+.rbc-month-row .rbc-row-segment {
+  padding: 0 2px 1px;
+}
+
+.rbc-month-row .rbc-show-more {
+  color: var(--text-action);
+}
+
+.rbc-month-view .rbc-date-cell {
+  padding-right: 6px;
+}
+
+.rbc-month-view .rbc-event {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.rbc-month-view .rbc-event-content {
+  min-height: 0;
+}

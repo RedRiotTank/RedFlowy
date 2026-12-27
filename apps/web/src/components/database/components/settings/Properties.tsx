@@ -13,8 +13,15 @@ import {
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReactComponent as Checklist } from '@/assets/icons/database/checklist.svg';
+import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
 
-function Properties () {
+function Properties ({
+  onRequestNewProperty,
+  onRequestDelete,
+}: {
+  onRequestNewProperty?: () => void;
+  onRequestDelete?: (fieldId: string) => void;
+}) {
   const { t } = useTranslation();
   const { properties } = usePropertiesSelector(undefined, true);
   const textProperty = properties.find((property) => property.id === GALLERY_TEXT_FIELD_ID);
@@ -46,9 +53,26 @@ function Properties () {
               <Property
                 key={property.id}
                 property={property}
+                onRequestDelete={onRequestDelete}
               />
             ))}
           </PropertyDragContext.Provider>
+          {onRequestNewProperty && (
+            <>
+              <div className='my-1 border-t border-border-primary' />
+              <button
+                type='button'
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRequestNewProperty();
+                }}
+                className='flex min-h-[32px] w-full items-center gap-2 rounded-300 px-2 py-1.5 text-sm text-text-secondary hover:bg-fill-content-hover hover:text-text-primary'
+              >
+                <PlusIcon className='h-4 w-4' />
+                {t('grid.field.newProperty')}
+              </button>
+            </>
+          )}
         </DropdownMenuSubContent>
 
       </DropdownMenuPortal>

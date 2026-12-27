@@ -13,14 +13,21 @@ import { YjsDatabaseKey } from '@/application/types';
 import { useCalendarSetup } from '@/components/database/calendar/Calendar.hooks';
 import CalendarBoard from '@/components/database/calendar/CalendarBoard';
 import Event from '@/components/database/components/calendar/event/Event';
+import { DayEventsPanel, MonthCalendarInteractionContext, MonthEvent, MonthShowMore } from '@/components/database/components/calendar/MonthCalendarComponents';
 import QuickAddPanel from '@/components/database/components/calendar/QuickAddPanel';
 import { CalendarHeader, CalendarViewType } from '@/components/database/components/calendar/toolbar/CalendarHeader';
 import { useConditionsContext } from '@/components/database/components/conditions/context';
 import { debounce } from 'lodash-es';
 import './calendar.scss';
 
-const calendarComponents = {
-  toolbar: () => null,
+const EmptyToolbar = () => null;
+const monthCalendarComponents = {
+  toolbar: EmptyToolbar,
+  eventWrapper: MonthEvent,
+  showMore: MonthShowMore,
+};
+const timeGridCalendarComponents = {
+  toolbar: EmptyToolbar,
   eventWrapper: Event,
 };
 
@@ -66,6 +73,7 @@ export function Calendar() {
   const expanded = conditionsContext?.expanded ?? false;
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [quickAdd, setQuickAdd] = useState<QuickAddState | null>(null);
+  const [dayPanelDate, setDayPanelDate] = useState<Date | null>(null);
   const lastClickRef = useRef<{ x: number; y: number; target: Element | null }>({
     x: 0,
     y: 0,
@@ -152,6 +160,13 @@ export function Calendar() {
     };
   }, [onRendered, expanded, isDocumentBlock]);
 
+  const interactionContextValue = useMemo(
+    () => ({
+      onShowDay: (date: Date) => setDayPanelDate(date),
+    }),
+    []
+  );
+
   const useTimeGrid = calendarView !== 'month' && layoutSetting.showTimeGrid;
 
   return (
@@ -181,9 +196,10 @@ export function Calendar() {
         onView={handleViewChange}
       />
 
+      <MonthCalendarInteractionContext.Provider value={interactionContextValue}>
       {calendarView === 'month' || useTimeGrid ? (
         <BigCalendar
-          components={calendarComponents}
+          components={calendarView === 'month' ? monthCalendarComponents : timeGridCalendarComponents}
           events={events}
           views={['month', 'week', 'day']}
           view={calendarView}
@@ -196,7 +212,8 @@ export function Calendar() {
           showMultiDayTimes={true}
           step={30}
           timeslots={2}
-          showAllEvents={true}
+          showAllEvents={false}
+          popup={false}
           selectable
           onSelectSlot={(slotInfo) => {
             const target = lastClickRef.current.target;
@@ -222,6 +239,7 @@ export function Calendar() {
           onAddAt={openQuickAdd}
         />
       )}
+      </MonthCalendarInteractionContext.Provider>
 
       {quickAdd && (
         <QuickAddPanel
@@ -230,6 +248,14 @@ export function Calendar() {
           position={{ x: quickAdd.x, y: quickAdd.y }}
           dateFieldId={dateFieldId}
           onClose={() => setQuickAdd(null)}
+        />
+      )}
+
+      {dayPanelDate && (
+        <DayEventsPanel
+          date={dayPanelDate}
+          events={events}
+          onClose={() => setDayPanelDate(null)}
         />
       )}
     </div>

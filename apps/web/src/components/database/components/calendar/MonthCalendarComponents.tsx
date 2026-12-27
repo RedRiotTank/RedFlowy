@@ -1,0 +1,173 @@
+import dayjs from 'dayjs';
+import { createContext, useContext, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+
+import {
+  CalendarEvent,
+  FieldType,
+  parseSelectOptionCellData,
+  useCellSelector,
+  useDatabaseContext,
+  useFieldSelector,
+  usePrimaryFieldId,
+  useRowMetaSelector,
+} from '@/application/database-yjs';
+import { YjsDatabaseKey } from '@/application/types';
+import Event from '@/components/database/components/calendar/event/Event';
+import { Button } from '@/components/ui/button';
+
+export const MonthCalendarInteractionContext = createContext<{
+  onShowDay: (date: Date) => void;
+} | null>(null);
+
+export function MonthEvent({ event }: { event: CalendarEvent }) {
+  const [rowId] = event.id.split(':');
+  const primaryFieldId = usePrimaryFieldId();
+  const cell = useCellSelector({ rowId, fieldId: primaryFieldId || '' });
+  const { field: primaryField } = useFieldSelector(primaryFieldId || '');
+  const meta = useRowMetaSelector(rowId);
+  const navigateToRow = useDatabaseContext().navigateToRow;
+
+  const title = useMemo(() => {
+    if (!cell || cell.data === undefined || cell.data === null) return '';
+    const fieldType = primaryField
+      ? (Number(primaryField.get(YjsDatabaseKey.type)) as FieldType)
+      : FieldType.RichText;
+
+    if (
+      primaryField &&
+      (fieldType === FieldType.SingleSelect || fieldType === FieldType.MultiSelect)
+    ) {
+      return parseSelectOptionCellData(primaryField, String(cell.data));
+    }
+
+    return Array.isArray(cell.data) ? cell.data.join(', ') : String(cell.data);
+  }, [cell, primaryField]);
+
+  const label = title.replace(/\s+/g, ' ').trim() || 'Untitled';
+
+  return (
+    <div
+      role='button'
+      tabIndex={0}
+      title={label}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        navigateToRow?.(rowId);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          navigateToRow?.(rowId);
+        }
+      }}
+      className='flex min-w-0 cursor-pointer items-center gap-1.5 truncate rounded-200 border border-border-primary bg-background-primary px-1.5 py-[2px] text-[11px] leading-4 text-text-primary shadow-xs transition-colors hover:bg-fill-content-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-border-theme-thick'
+    >
+      {meta?.icon ? (
+        <span className='shrink-0 text-xs leading-none'>{meta.icon}</span>
+      ) : (
+        <span className='h-1.5 w-1.5 shrink-0 rounded-full bg-fill-theme-thick' />
+      )}
+      <span className='min-w-0 flex-1 truncate'>{label}</span>
+    </div>
+  );
+}
+
+export function MonthShowMore({
+  slotDate,
+  count,
+}: {
+  slotDate: Date;
+  count: number;
+}) {
+  const context = useContext(MonthCalendarInteractionContext);
+
+  return (
+    <button
+      type='button'
+      title={`Show all ${count} pages`}
+      aria-label={`Show all ${count} pages`}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        context?.onShowDay(slotDate);
+      }}
+      className='flex w-full items-center justify-center gap-1 rounded-200 py-[1px] text-xs font-medium text-text-action transition-colors hover:bg-fill-content-hover'
+    >
+      <span>...</span>
+      <span className='text-[10px] text-text-secondary'>{count}</span>
+    </button>
+  );
+}
+
+export function DayEventsPanel({
+  date,
+  events,
+  onClose,
+}: {
+  date: Date;
+  events: CalendarEvent[];
+  onClose: () => void;
+}) {
+  const day = dayjs(date);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const dayEvents = useMemo(
+    () =>
+      events
+        .filter((event) => event.start && dayjs(event.start).isSame(day, 'day'))
+        .sort((a, b) => (a.start && b.start ? a.start.getTime() - b.start.getTime() : 0)),
+    [day, events]
+  );
+
+  return createPortal(
+    <div
+      className='fixed inset-0 z-[210] flex items-start justify-center bg-black/20 p-6'
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        data-testid='calendar-day-events'
+        className='flex max-h-[75vh] w-full max-w-[380px] flex-col gap-3 overflow-hidden rounded-500 border border-border-primary bg-background-primary p-3 text-text-primary shadow-menu'
+      >
+        <div className='flex items-center justify-between gap-3'>
+          <div className='text-sm font-medium'>{day.format('dddd, MMM D, YYYY')}</div>
+          <Button variant='ghost' size='sm' onClick={onClose}>
+            Close
+          </Button>
+        </div>
+        <div className='flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto'>
+          {dayEvents.length === 0 ? (
+            <div className='py-4 text-center text-sm text-text-secondary'>No pages</div>
+          ) : (
+            dayEvents.map((event) => (
+              <div
+                key={event.id}
+                onClick={(eventClick) => eventClick.stopPropagation()}
+                onMouseDown={(eventClick) => eventClick.stopPropagation()}
+              >
+                <Event event={event} />
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

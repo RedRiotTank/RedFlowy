@@ -21,6 +21,7 @@ import {
   AITranslateLanguage,
   CalculationType,
   CalendarLayout,
+  CalendarPageTemplate,
   DateGroupCondition,
   FieldType,
   FieldVisibility,
@@ -974,15 +975,22 @@ function createField(type: FieldType, fieldId: string) {
 export function useNewPropertyDispatch() {
   const database = useDatabase();
   const sharedRoot = useSharedRoot();
+  const currentViewId = useDatabaseViewId();
 
   return useCallback(
-    (fieldType: FieldType) => {
+    (
+      fieldType: FieldType,
+      options?: {
+        name?: string;
+        visibility?: FieldVisibility;
+      }
+    ) => {
       const fieldId = nanoid(6);
 
       executeOperationWithAllViews(
         sharedRoot,
         database,
-        (view) => {
+        (view, viewId) => {
           const fields = database?.get(YjsDatabaseKey.fields);
           const fieldOrders = view?.get(YjsDatabaseKey.field_orders);
 
@@ -992,6 +1000,11 @@ export function useNewPropertyDispatch() {
 
           const field: YDatabaseField = createField(fieldType, fieldId);
 
+          if (options?.name?.trim()) {
+            field.set(YjsDatabaseKey.name, options.name.trim());
+            field.set(YjsDatabaseKey.last_modified, String(dayjs().unix()));
+          }
+
           fields.set(fieldId, field);
 
           fieldOrders.push([
@@ -999,13 +1012,33 @@ export function useNewPropertyDispatch() {
               id: fieldId,
             },
           ]);
+
+          let fieldSettings = view.get(YjsDatabaseKey.field_settings);
+
+          if (!fieldSettings) {
+            fieldSettings = new Y.Map() as YDatabaseFieldSettings;
+            view.set(YjsDatabaseKey.field_settings, fieldSettings);
+          }
+
+          const setting = new Y.Map() as YDatabaseFieldSetting;
+
+          // Each view owns its column visibility. Show a newly created field
+          // in the view where it was created and keep it hidden elsewhere
+          // until that view enables it explicitly.
+          setting.set(
+            YjsDatabaseKey.visibility,
+            viewId === currentViewId
+              ? options?.visibility ?? FieldVisibility.AlwaysShown
+              : FieldVisibility.AlwaysHidden
+          );
+          fieldSettings.set(fieldId, setting);
         },
         'newPropertyDispatch'
       );
 
       return fieldId;
     },
-    [database, sharedRoot]
+    [currentViewId, database, sharedRoot]
   );
 }
 
@@ -1126,6 +1159,7 @@ function executeOperationWithAllViews(
 export function useDeletePropertyDispatch() {
   const database = useDatabase();
   const sharedRoot = useSharedRoot();
+  const rowDocs = useRowDocMap();
 
   return useCallback(
     (fieldId: string) => {
@@ -1165,11 +1199,76 @@ export function useDeletePropertyDispatch() {
           if (index !== -1) {
             fieldOrders.delete(index);
           }
+
+          view.get(YjsDatabaseKey.field_settings)?.delete(fieldId);
+
+          const groups = view.get(YjsDatabaseKey.groups);
+
+          if (groups) {
+            for (let i = groups.length - 1; i >= 0; i--) {
+              if (groups.get(i)?.get(YjsDatabaseKey.field_id) === fieldId) {
+                groups.delete(i, 1);
+              }
+            }
+          }
+
+          const calendarSetting = view.get(YjsDatabaseKey.layout_settings)?.get('2');
+
+          if (calendarSetting) {
+            try {
+              const rawIds = calendarSetting.get(YjsDatabaseKey.add_page_field_ids);
+              const ids = rawIds ? JSON.parse(String(rawIds)) : [];
+
+              if (Array.isArray(ids)) {
+                calendarSetting.set(
+                  YjsDatabaseKey.add_page_field_ids,
+                  JSON.stringify(ids.filter((id) => id !== fieldId))
+                );
+              }
+            } catch (e) {
+              // ignore malformed calendar settings
+            }
+
+            try {
+              const rawTemplates = calendarSetting.get(YjsDatabaseKey.add_page_templates);
+              const templates = rawTemplates ? JSON.parse(String(rawTemplates)) : [];
+
+              if (Array.isArray(templates)) {
+                calendarSetting.set(
+                  YjsDatabaseKey.add_page_templates,
+                  JSON.stringify(
+                    templates.map((template) => {
+                      if (!template || typeof template !== 'object' || !template.values) return template;
+                      const values = { ...template.values };
+
+                      delete values[fieldId];
+                      return { ...template, values };
+                    })
+                  )
+                );
+              }
+            } catch (e) {
+              // ignore malformed templates
+            }
+          }
         },
         'deletePropertyDispatch'
       );
+
+      Object.values(rowDocs || {}).forEach((rowDoc) => {
+        rowDoc.transact(() => {
+          const rowSharedRoot = rowDoc.getMap(YjsEditorKey.data_section) as YSharedRoot;
+          const row = rowSharedRoot.get(YjsEditorKey.database_row);
+          const cells = row?.get(YjsDatabaseKey.cells);
+
+          if (cells) {
+            cells.delete(fieldId);
+            row.set(YjsDatabaseKey.last_modified, String(dayjs().unix()));
+          }
+        });
+      });
     },
-    [database, sharedRoot]
+    [database, rowDocs, sharedRoot]
   );
 }
 
@@ -2045,6 +2144,7 @@ function generateCalendarLayoutSettings(fieldOrders: YDatabaseFieldOrders, datab
   layoutSetting.set(YjsDatabaseKey.show_time_grid, false);
   layoutSetting.set(YjsDatabaseKey.add_page_field_ids, '[]');
   layoutSetting.set(YjsDatabaseKey.default_title, '');
+  layoutSetting.set(YjsDatabaseKey.add_page_templates, '[]');
   layoutSettings.set('2', layoutSetting);
   return layoutSettings;
 }
@@ -2148,6 +2248,31 @@ export function useUpdateCalendarDefaultTitleDispatch() {
   return useCallback(
     (title: string) => update(YjsDatabaseKey.default_title, title),
     [update]
+  );
+}
+
+export function useUpdateCalendarAddPageTemplatesDispatch() {
+  const view = useDatabaseView();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (templates: CalendarPageTemplate[]) => {
+      if (!view) return;
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            const setting = ensureCalendarLayoutSetting(view);
+
+            setting.set(YjsDatabaseKey.add_page_templates, JSON.stringify(templates));
+            // Keep default_title in sync as a legacy fallback for older clients.
+            setting.set(YjsDatabaseKey.default_title, templates[0]?.title || '');
+          },
+        ],
+        'updateCalendarTemplates'
+      );
+    },
+    [sharedRoot, view]
   );
 }
 
@@ -2314,22 +2439,38 @@ export function useUpdateDatabaseLayout(viewId: string) {
               return;
             }
 
+            const existingLayoutSettings = view.get(YjsDatabaseKey.layout_settings);
+
             if (layout === DatabaseViewLayout.Board) {
               const fieldOrders = view.get(YjsDatabaseKey.field_orders);
-              const groups = generateBoardGroup(database, fieldOrders);
-              const settings = generateBoardSetting(database);
-              const layoutSettings = generateBoardLayoutSettings();
+              const existingGroups = view.get(YjsDatabaseKey.groups);
 
-              view.set(YjsDatabaseKey.groups, groups);
-              view.set(YjsDatabaseKey.field_settings, settings);
-              view.set(YjsDatabaseKey.layout_settings, layoutSettings);
+              if (!existingGroups || existingGroups.length === 0) {
+                view.set(YjsDatabaseKey.groups, generateBoardGroup(database, fieldOrders));
+              }
+
+              if (!existingLayoutSettings?.get('1')) {
+                const generated = generateBoardLayoutSettings();
+                const boardSetting = generated.get('1');
+
+                if (existingLayoutSettings) {
+                  existingLayoutSettings.set('1', boardSetting);
+                } else {
+                  view.set(YjsDatabaseKey.layout_settings, generated);
+                }
+              }
             } else if (layout === DatabaseViewLayout.Calendar) {
-              const fieldOrders = view.get(YjsDatabaseKey.field_orders);
-              const settings = generateBoardSetting(database);
-              const layoutSettings = generateCalendarLayoutSettings(fieldOrders, database);
+              if (!existingLayoutSettings?.get('2')) {
+                const fieldOrders = view.get(YjsDatabaseKey.field_orders);
+                const generated = generateCalendarLayoutSettings(fieldOrders, database);
+                const calendarSetting = generated.get('2');
 
-              view.set(YjsDatabaseKey.field_settings, settings);
-              view.set(YjsDatabaseKey.layout_settings, layoutSettings);
+                if (existingLayoutSettings) {
+                  existingLayoutSettings.set('2', calendarSetting);
+                } else {
+                  view.set(YjsDatabaseKey.layout_settings, generated);
+                }
+              }
             }
 
             view.set(YjsDatabaseKey.layout, layout);

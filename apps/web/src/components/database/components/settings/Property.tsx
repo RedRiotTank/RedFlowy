@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFieldSelector, useReadOnly } from '@/application/database-yjs';
 import { useHidePropertyDispatch, useShowPropertyDispatch } from '@/application/database-yjs/dispatch';
 import { YjsDatabaseKey } from '@/application/types';
+import { ReactComponent as DeleteIcon } from '@/assets/icons/delete.svg';
 import { ReactComponent as DragIcon } from '@/assets/icons/drag.svg';
 import { ReactComponent as HideIcon } from '@/assets/icons/hide.svg';
 import { ReactComponent as ShowIcon } from '@/assets/icons/show.svg';
@@ -37,6 +38,7 @@ const draggingState: ItemState = { type: DragState.DRAGGING };
 function Property({
   property,
   fixed,
+  onRequestDelete,
 }: {
   property: {
     id: string;
@@ -44,6 +46,7 @@ function Property({
     visible: boolean;
   };
   fixed?: boolean;
+  onRequestDelete?: (fieldId: string) => void;
 }) {
   const { registerProperty, instanceId } = usePropertyDragContext();
   const { field } = useFieldSelector(property.id);
@@ -127,7 +130,7 @@ function Property({
           onShowProperty(id);
         }
       }}
-      className={cn('relative', state.type === DragState.DRAGGING && 'opacity-40')}
+      className={cn('group/property relative', state.type === DragState.DRAGGING && 'opacity-40')}
     >
       <div ref={dragHandleRef} className={'flex w-full items-center gap-[10px] overflow-hidden'}>
         {fixed ? (
@@ -156,6 +159,22 @@ function Property({
         >
           {visible ? <ShowIcon /> : <HideIcon />}
         </Button>
+
+        {!fixed && !readOnly && !field?.get(YjsDatabaseKey.is_primary) && onRequestDelete && (
+          <Button
+            variant={'ghost'}
+            size={'icon-sm'}
+            aria-label={`Delete ${name}`}
+            className='opacity-0 transition-opacity group-hover/property:opacity-100'
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onRequestDelete(id);
+            }}
+          >
+            <DeleteIcon />
+          </Button>
+        )}
 
         {state.type === DragState.IS_OVER && state.closestEdge && <DropRowIndicator edge={state.closestEdge} />}
       </div>
