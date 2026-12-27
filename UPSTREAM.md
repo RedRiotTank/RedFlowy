@@ -318,6 +318,9 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - Added reusable viewport-positioned context menus for calendar events, database rows, sidebar pages/spaces, database view tabs, and database property headers. Calendar week/day cards, month chips, day-panel cards, and the No Date calendar list expose **Open page**, **Duplicate**, **Copy link**, and **Delete** directly on right-click, so a calendar page can be removed without opening it first; virtual daily template previews expose **Create page from template**, **Open template page**, and **Copy template link**.
    - Right-clicking table rows, board cards, list rows, and gallery cards opens the same row actions menu; right-clicking calendar day columns opens the Add page panel at the cursor. Already-existing page/space and database view/property menus are now reachable via right-click as well (rename, icon, duplicate, move, delete, column edit/insert/hide/clear/delete). Text editing inputs keep their native context menu where applicable.
 
+27. **Emoji and uploaded icons for database views (2026-12-27).**
+   - Database view **Change icon** now offers the full icon picker with **Emoji**, **Icon** (Streamline), and **Upload** tabs, including custom image upload, matching page and space icon options. View tabs now render the chosen custom emoji, uploaded image, or Streamline icon instead of always showing the layout icon (falling back to the layout icon when no custom icon is set).
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

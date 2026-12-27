@@ -25,7 +25,7 @@ export function DatabaseViewActions({
   onOpenRenameModal: (viewId: string) => void;
   onOpenDeleteModal: (viewId: string) => void;
 }) {
-  const { updatePage } = useDatabaseContext();
+  const { updatePage, uploadFile } = useDatabaseContext();
   const { t } = useTranslation();
   const handleChangeIcon = useCallback(
     async (icon: { ty: ViewIconType; value: string; color?: string }) => {
@@ -59,6 +59,14 @@ export function DatabaseViewActions({
     void handleChangeIcon({ ty: 0, value: '' });
   }, [handleChangeIcon]);
 
+  const onUploadFile = useCallback(
+    async (file: File) => {
+      if (!uploadFile) throw new Error('Upload is not available');
+      return uploadFile(file);
+    },
+    [uploadFile]
+  );
+
   return (
     <DropdownMenuGroup>
       <DropdownMenuItem
@@ -73,8 +81,9 @@ export function DatabaseViewActions({
         modal
         onSelectIcon={handleChangeIcon}
         removeIcon={handleRemoveIcon}
-        defaultActiveTab={'icon'}
-        tabs={['icon']}
+        onUploadFile={onUploadFile}
+        defaultActiveTab={view.icon?.ty === ViewIconType.URL ? 'upload' : view.icon?.ty === ViewIconType.Icon ? 'icon' : 'emoji'}
+        tabs={['emoji', 'icon', 'upload']}
         popoverContentProps={{
           side: 'right',
           align: 'start',

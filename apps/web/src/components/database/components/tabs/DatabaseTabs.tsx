@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 
 import { useDatabase, useDatabaseContext } from '@/application/database-yjs';
 import { useAddDatabaseView, useUpdateDatabaseView } from '@/application/database-yjs/dispatch';
-import { DatabaseViewLayout, View, YDatabaseView, YjsDatabaseKey } from '@/application/types';
+import { DatabaseViewLayout, View, ViewLayout, YDatabaseView, YjsDatabaseKey } from '@/application/types';
 import { ReactComponent as ChevronLeft } from '@/assets/icons/alt_arrow_left.svg';
 import { ReactComponent as ChevronRight } from '@/assets/icons/alt_arrow_right.svg';
 import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
@@ -19,6 +19,7 @@ import { TabLabel, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { AFScroller } from '@/components/_shared/scroller';
 import DatabaseLayoutIcon from '@/components/database/components/tabs/DatabaseLayoutIcon';
+import PageIcon from '@/components/_shared/view-icon/PageIcon';
 
 export interface DatabaseTabBarProps {
   viewIds: string[];
@@ -312,7 +313,23 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
                             }}
                             className={'flex items-center gap-1.5 overflow-hidden'}
                           >
-                            <DatabaseLayoutIcon layout={databaseLayout} className={'h-5 w-5'} />
+                            {folderView?.icon?.value ? (
+                              <PageIcon
+                                view={{
+                                  icon: folderView.icon,
+                                  layout:
+                                    databaseLayout === DatabaseViewLayout.Calendar
+                                      ? ViewLayout.Calendar
+                                      : databaseLayout === DatabaseViewLayout.Board
+                                      ? ViewLayout.Board
+                                      : ViewLayout.Grid,
+                                }}
+                                iconSize={20}
+                                className={'flex h-5 w-5 items-center justify-center text-base'}
+                              />
+                            ) : (
+                              <DatabaseLayoutIcon layout={databaseLayout} className={'h-5 w-5'} />
+                            )}
 
                             <Tooltip delayDuration={500}>
                               <TooltipTrigger asChild>
