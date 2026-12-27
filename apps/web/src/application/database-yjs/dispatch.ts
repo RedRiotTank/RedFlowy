@@ -1231,6 +1231,20 @@ export function useDeletePropertyDispatch() {
             }
 
             try {
+              const rawPreviewIds = calendarSetting.get(YjsDatabaseKey.calendar_preview_field_ids);
+              const previewIds = rawPreviewIds ? JSON.parse(String(rawPreviewIds)) : [];
+
+              if (Array.isArray(previewIds)) {
+                calendarSetting.set(
+                  YjsDatabaseKey.calendar_preview_field_ids,
+                  JSON.stringify(previewIds.filter((id) => id !== fieldId))
+                );
+              }
+            } catch (e) {
+              // ignore malformed calendar preview settings
+            }
+
+            try {
               const rawTemplates = calendarSetting.get(YjsDatabaseKey.add_page_templates);
               const templates = rawTemplates ? JSON.parse(String(rawTemplates)) : [];
 

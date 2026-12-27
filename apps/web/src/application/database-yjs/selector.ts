@@ -1053,9 +1053,6 @@ export function useCalendarLayoutSetting() {
                 name: typeof item.name === 'string' ? item.name : '',
                 defaultForAllDays: Boolean(item.defaultForAllDays),
                 showProgress: item.showProgress !== false,
-                previewFieldIds: Array.isArray(item.previewFieldIds)
-                  ? item.previewFieldIds.filter((id: unknown) => typeof id === 'string')
-                  : undefined,
               }));
           }
         }
@@ -1077,18 +1074,6 @@ export function useCalendarLayoutSetting() {
         }
       } catch (e) {
         previewFieldIds = [];
-      }
-
-      if (previewFieldIds.length > 0) {
-        documentTemplates = documentTemplates.map((template) => ({
-          ...template,
-          previewFieldIds: template.previewFieldIds ?? previewFieldIds,
-        }));
-      } else {
-        documentTemplates = documentTemplates.map((template) => ({
-          ...template,
-          previewFieldIds: template.previewFieldIds ?? [],
-        }));
       }
 
       setSetting({

@@ -278,7 +278,7 @@ export function Event({ event }: { event: CalendarEvent }) {
     templateConfig?.showProgress !== false &&
     preview.totalTodos > 0;
   const percent = preview.totalTodos > 0 ? (preview.checkedTodos / preview.totalTodos) * 100 : 0;
-  const previewFieldIds = (templateConfig?.previewFieldIds || []).filter(
+  const previewFieldIds = layoutSetting.previewFieldIds.filter(
     (fieldId) => fieldId !== primaryFieldId
   );
 

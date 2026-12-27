@@ -68,7 +68,6 @@ export interface CalendarDocumentTemplate {
   name?: string;
   defaultForAllDays?: boolean;
   showProgress?: boolean;
-  previewFieldIds?: string[];
 }
 
 export interface CalendarPageTemplate {
