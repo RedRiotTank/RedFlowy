@@ -22,7 +22,7 @@ function NoDateRow({ rowId }: { rowId: string }) {
   return (
     <>
       <div
-        onContextMenu={(event) => {
+        onContextMenuCapture={(event) => {
           event.preventDefault();
           event.stopPropagation();
           setContextMenuPosition({ x: event.clientX, y: event.clientY });

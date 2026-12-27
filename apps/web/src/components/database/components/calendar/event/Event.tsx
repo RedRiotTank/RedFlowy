@@ -334,7 +334,7 @@ export function Event({ event }: { event: CalendarEvent }) {
       className='w-full px-1 py-0.5'
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      onContextMenu={(e) => {
+      onContextMenuCapture={(e) => {
         e.preventDefault();
         e.stopPropagation();
         setContextMenuPosition({ x: e.clientX, y: e.clientY });

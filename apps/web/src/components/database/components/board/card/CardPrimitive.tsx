@@ -108,11 +108,7 @@ export const CardPrimitive = forwardRef<HTMLDivElement, CardProps>(
 
     return (
       <div
-        onContextMenu={(e) => {
-          if (editing) return;
-          const target = e.target as HTMLElement;
-
-          if (target.closest('input, textarea, [contenteditable="true"]')) return;
+        onContextMenuCapture={(e) => {
           e.preventDefault();
           e.stopPropagation();
           setContextMenuPosition({ x: e.clientX, y: e.clientY });

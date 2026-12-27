@@ -303,9 +303,6 @@ function GalleryCard ({
   const { navigateToRow } = useDatabaseContext();
   const [contextMenuPosition, setContextMenuPosition] = useState<AppContextMenuPosition | null>(null);
   const handleContextMenu = (event: React.MouseEvent) => {
-    const target = event.target as HTMLElement;
-
-    if (target.closest('input, textarea, [contenteditable="true"]')) return;
     event.preventDefault();
     event.stopPropagation();
     setContextMenuPosition({ x: event.clientX, y: event.clientY });
@@ -326,7 +323,7 @@ function GalleryCard ({
         tabIndex={0}
         data-row-id={rowId}
         onClick={() => navigateToRow?.(rowId)}
-        onContextMenu={handleContextMenu}
+        onContextMenuCapture={handleContextMenu}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -355,7 +352,7 @@ function GalleryCard ({
       tabIndex={0}
       data-row-id={rowId}
       onClick={() => navigateToRow?.(rowId)}
-      onContextMenu={handleContextMenu}
+      onContextMenuCapture={handleContextMenu}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();

@@ -64,10 +64,7 @@ function ListRow ({
       tabIndex={0}
       data-row-id={rowId}
       onClick={() => navigateToRow?.(rowId)}
-      onContextMenu={(event) => {
-        const target = event.target as HTMLElement;
-
-        if (target.closest('input, textarea, [contenteditable="true"]')) return;
+      onContextMenuCapture={(event) => {
         event.preventDefault();
         event.stopPropagation();
         setContextMenuPosition({ x: event.clientX, y: event.clientY });

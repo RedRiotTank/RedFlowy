@@ -451,7 +451,7 @@ function ButtonBlockComponent(
       data-button-block={node.blockId}
       className={cn('relative my-1.5 flex w-fit max-w-full flex-col', attributes.className)}
       contentEditable={false}
-      onContextMenu={(event) => {
+      onContextMenuCapture={(event) => {
         event.preventDefault();
         event.stopPropagation();
         setContextMenuPosition({ x: event.clientX, y: event.clientY });

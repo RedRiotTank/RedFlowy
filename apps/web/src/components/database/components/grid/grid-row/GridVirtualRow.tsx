@@ -206,11 +206,8 @@ function GridVirtualRow({
       <div
         onMouseMove={() => setHoverRowId(rowId)}
         onMouseLeave={() => setHoverRowId(undefined)}
-        onContextMenu={(event) => {
+        onContextMenuCapture={(event) => {
           if (!isRegularRow) return;
-          const target = event.target as HTMLElement;
-
-          if (target.closest('input, textarea, [contenteditable="true"]')) return;
           event.preventDefault();
           event.stopPropagation();
           setContextMenuPosition({ x: event.clientX, y: event.clientY });

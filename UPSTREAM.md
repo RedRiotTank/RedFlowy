@@ -325,6 +325,9 @@ Date: 2026-12-22. Author: Alberto Plaza (RedRiotTank).
    - Configurable document **Button** blocks now have a right-click context menu with **Run button**, **Configure button** (opens its action editor), **Duplicate button**, **Copy link to button**, and **Delete button**; edit/delete actions respect read-only mode.
    - Database row context menus (including **List** view rows and the calendar's No Date list) now also include **Open in new tab** alongside Open page, Duplicate, Copy link, and Delete, giving list items the full row action set.
 
+29. **Reliable row context menus in List and all database layouts (2026-12-27).**
+   - Moved database row/event/button context-menu handling to the capture phase and removed editable-target exclusions for row menus, so right-clicking any cell or child element inside a List row, board card, gallery card, table row, calendar event, or configurable button reliably opens the custom menu instead of being swallowed by inputs/contenteditable cells or native menus. Verified List rows in Tareas, Notas, and Habit Tracker show the full action menu.
+
 No proprietary or commercial AppFlowy code was copied. No upstream source file
 outside the paths listed above was removed, except AppFlowy-branded logo assets
 that were replaced in place (or renamed as noted) and the unused upstream logo

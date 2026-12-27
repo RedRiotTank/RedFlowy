@@ -99,7 +99,7 @@ export function MonthEvent({ event }: { event: CalendarEvent }) {
       title={label}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => void handleOpen(e)}
-      onContextMenu={(e) => {
+      onContextMenuCapture={(e) => {
         e.preventDefault();
         e.stopPropagation();
         setContextMenuPosition({ x: e.clientX, y: e.clientY });
