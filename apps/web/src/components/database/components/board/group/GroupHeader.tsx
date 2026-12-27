@@ -33,7 +33,7 @@ const GroupHeader = forwardRef<HTMLDivElement, {
   return (
     <div
       ref={ref}
-      className="columns-header flex w-fit min-w-full gap-2"
+      className="columns-header flex w-fit min-w-full gap-3"
     >
 
       {!readOnly && <HiddenGroupColumnHeader />}

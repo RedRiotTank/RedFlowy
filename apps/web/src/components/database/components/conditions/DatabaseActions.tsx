@@ -8,6 +8,7 @@ import { useConditionsContext } from '@/components/database/components/condition
 import FiltersButton from '@/components/database/components/conditions/FiltersButton';
 import SortsButton from '@/components/database/components/conditions/SortsButton';
 import Settings from '@/components/database/components/settings/Settings';
+import NewRowMenu from '@/components/database/components/new-row/NewRowMenu';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -24,10 +25,16 @@ export function DatabaseActions() {
     DatabaseViewLayout.List,
     DatabaseViewLayout.Gallery,
   ].includes(layout);
-  const showSorts = [DatabaseViewLayout.Grid, DatabaseViewLayout.List, DatabaseViewLayout.Gallery].includes(layout);
+  const showSorts = [
+    DatabaseViewLayout.Grid,
+    DatabaseViewLayout.Board,
+    DatabaseViewLayout.List,
+    DatabaseViewLayout.Gallery,
+  ].includes(layout);
 
   return (
-    <div className='flex w-[120px] items-center justify-end gap-1.5'>
+    <div className='flex min-w-[120px] items-center justify-end gap-1.5'>
+      <NewRowMenu />
       {showFilters && <FiltersButton {...conditionsContext} />}
       {showSorts && <SortsButton {...conditionsContext} />}
       <Settings>

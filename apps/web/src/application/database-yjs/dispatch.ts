@@ -269,6 +269,23 @@ export function useGroupByFieldDispatch() {
               view.set(YjsDatabaseKey.groups, groups);
             }
 
+            // Ensure board-style group layout settings exist for any view using
+            // grouping (including List) without changing existing values.
+            let layoutSettings = view.get(YjsDatabaseKey.layout_settings);
+
+            if (!layoutSettings) {
+              layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+              view.set(YjsDatabaseKey.layout_settings, layoutSettings);
+            }
+
+            if (!layoutSettings.get('1')) {
+              const boardSetting = new Y.Map() as YDatabaseBoardLayoutSetting;
+
+              boardSetting.set(YjsDatabaseKey.hide_ungrouped_column, true);
+              boardSetting.set(YjsDatabaseKey.collapse_hidden_groups, true);
+              layoutSettings.set('1', boardSetting);
+            }
+
             const group = generateGroupByField(field);
 
             // Only one group can exist at a time, so we clear the existing groups
@@ -281,6 +298,28 @@ export function useGroupByFieldDispatch() {
     },
     [currentFieldId, database, sharedRoot, view]
   );
+}
+
+export function useClearGroupByFieldDispatch() {
+  const view = useDatabaseView();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(() => {
+    if (!view) return;
+    executeOperations(
+      sharedRoot,
+      [
+        () => {
+          const groups = view.get(YjsDatabaseKey.groups);
+
+          if (!groups) return;
+
+          groups.delete(0, groups.length);
+        },
+      ],
+      'clearGroupByField'
+    );
+  }, [sharedRoot, view]);
 }
 
 export function useReorderGroupColumnDispatch(groupId: string) {
@@ -472,6 +511,7 @@ export function useToggleCollapsedHiddenGroupColumnDispatch() {
 
             if (!layoutSettings) {
               layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+              view.set(YjsDatabaseKey.layout_settings, layoutSettings);
             }
 
             let layoutSetting = layoutSettings.get('1');
@@ -510,6 +550,7 @@ export function useToggleHideUnGrouped() {
 
             if (!layoutSettings) {
               layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+              view.set(YjsDatabaseKey.layout_settings, layoutSettings);
             }
 
             let layoutSetting = layoutSettings.get('1');

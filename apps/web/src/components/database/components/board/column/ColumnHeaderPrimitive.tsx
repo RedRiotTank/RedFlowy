@@ -38,7 +38,7 @@ function ColumnHeaderPrimitive(
     <div
       ref={ref}
       className={cn(
-        'column-header relative flex h-[26px] w-[240px] select-none items-center justify-start gap-2 overflow-hidden whitespace-nowrap text-sm font-medium leading-[16px]',
+        'column-header relative flex h-[30px] w-[240px] select-none items-center justify-start gap-2 overflow-hidden whitespace-nowrap rounded-200 px-1.5 text-sm font-medium leading-[16px]',
         className
       )}
       {...props}

@@ -88,14 +88,19 @@ function NewCard({
   return (
     <Popover open={isCreating} onOpenChange={setIsCreating}>
       <PopoverTrigger asChild>
-        <Button ref={ref} size={'sm'} className={'w-full justify-start p-1 text-text-secondary'} variant={'ghost'}>
+        <Button
+          ref={ref}
+          size={'sm'}
+          className={'w-full justify-start rounded-300 border border-transparent px-2 py-1 text-xs font-medium text-text-secondary hover:border-border-primary/70 hover:bg-background-primary/80 hover:text-text-primary'}
+          variant={'ghost'}
+        >
           {isCreating ? (
             ''
           ) : (
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className={'flex w-full items-center gap-1.5'}>
-                  <PlusIcon className={'h-5 w-5'} />
+                  <PlusIcon className={'h-4 w-4'} />
                   {t('board.column.createNewCard')}
                 </div>
               </TooltipTrigger>

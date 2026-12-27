@@ -145,8 +145,8 @@ export const CardPrimitive = forwardRef<HTMLDivElement, CardProps>(
         ref={ref}
         data-card-id={dataCardId}
         className={cn(
-          'board-card relative flex flex-col overflow-hidden rounded-[6px] text-xs shadow-card',
-          navigateToRow && 'cursor-pointer hover:bg-fill-content-hover',
+          'board-card relative flex flex-col overflow-hidden rounded-400 border border-border-primary/70 bg-background-primary text-xs shadow-sm transition-all',
+          navigateToRow && 'cursor-pointer hover:border-border-primary hover:bg-fill-content-hover/70 hover:shadow-md',
           selected && 'ring-1 ring-border-theme-thick',
           className
         )}

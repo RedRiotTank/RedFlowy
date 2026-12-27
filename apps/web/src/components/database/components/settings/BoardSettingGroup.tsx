@@ -2,7 +2,11 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { FieldType, useBoardLayoutSettings, useFieldType, usePropertiesSelector } from '@/application/database-yjs';
-import { useGroupByFieldDispatch, useToggleHideUnGrouped } from '@/application/database-yjs/dispatch';
+import {
+  useClearGroupByFieldDispatch,
+  useGroupByFieldDispatch,
+  useToggleHideUnGrouped,
+} from '@/application/database-yjs/dispatch';
 import { ReactComponent as GroupIcon } from '@/assets/icons/group.svg';
 import { FieldDisplay } from '@/components/database/components/field';
 import {
@@ -14,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 
-function BoardSettingGroup () {
+function BoardSettingGroup ({ allowNone = false }: { allowNone?: boolean }) {
   const { t } = useTranslation();
   const {
     hideUnGroup,
@@ -23,6 +27,7 @@ function BoardSettingGroup () {
   const fieldType = useFieldType(fieldId || '');
   const toggle = useToggleHideUnGrouped();
   const groupBy = useGroupByFieldDispatch();
+  const clearGroups = useClearGroupByFieldDispatch();
 
   const { properties: allProperties } = usePropertiesSelector(true);
   const properties = useMemo(() => {
@@ -50,7 +55,7 @@ function BoardSettingGroup () {
         <DropdownMenuSubContent
           className={'max-w-[240px] appflowy-scroller overflow-y-auto'}
         >
-          {fieldType !== FieldType.Checkbox && (
+          {fieldType !== FieldType.Checkbox && (!allowNone || Boolean(fieldId)) && (
             <>
               <DropdownMenuItem
                 className={'w-full'}
@@ -71,6 +76,21 @@ function BoardSettingGroup () {
           )}
 
           <DropdownMenuLabel>{t('board.groupBy')}</DropdownMenuLabel>
+          {allowNone && (
+            <>
+              <DropdownMenuItem
+                className={'w-full'}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  clearGroups();
+                }}
+              >
+                None
+                {!fieldId && <DropdownMenuItemTick />}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {properties.map(property => (
             <DropdownMenuItem
               key={property.id}

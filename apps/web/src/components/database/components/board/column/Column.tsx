@@ -1,11 +1,20 @@
 import React, { memo, useCallback, useMemo } from 'react';
 
-import { Row, useReadOnly } from '@/application/database-yjs';
+import {
+  FieldType,
+  parseSelectOptionTypeOptions,
+  Row,
+  useFieldSelector,
+  useReadOnly,
+} from '@/application/database-yjs';
 import CardList, { CardType, RenderCard } from '@/components/database/components/board/column/CardList';
 import ColumnHeaderPrimitive from '@/components/database/components/board/column/ColumnHeaderPrimitive';
 import { useCardsDrag } from '@/components/database/components/board/column/useCardsDrag';
 import { StateType, useColumnHeaderDrag } from '@/components/database/components/board/column/useColumnHeaderDrag';
 import { DropColumnIndicator } from '@/components/database/components/board/drag-and-drop/DropColumnIndicator';
+import { SelectOptionColorMap } from '@/components/database/components/cell/cell.const';
+import { YjsDatabaseKey } from '@/application/types';
+import { cn } from '@/lib/utils';
 
 import { ColumnDragContext } from '../drag-and-drop/column-context';
 
@@ -20,6 +29,21 @@ export interface ColumnProps {
 export const Column = memo(
   ({ id, rows, fieldId, addCardBefore, groupId }: ColumnProps) => {
     const readOnly = useReadOnly();
+    const { field } = useFieldSelector(fieldId);
+    const tintVariable = useMemo(() => {
+      if (!field || id === fieldId) return undefined;
+
+      const fieldType = Number(field.get(YjsDatabaseKey.type)) as FieldType;
+
+      if (![FieldType.SingleSelect, FieldType.MultiSelect].includes(fieldType)) {
+        return undefined;
+      }
+
+      const option = parseSelectOptionTypeOptions(field)?.options.find((item) => item.id === id);
+      const color = option?.color as keyof typeof SelectOptionColorMap | undefined;
+
+      return color ? SelectOptionColorMap[color] : undefined;
+    }, [field, fieldId, id]);
 
     const data: RenderCard[] = useMemo(() => {
       const cards = rows.map((row) => ({
@@ -55,9 +79,18 @@ export const Column = memo(
             style={{
               opacity: isDragging ? 0.4 : 1,
               pointerEvents: isDragging ? 'none' : undefined,
+              ...(tintVariable
+                ? {
+                    backgroundColor: `color-mix(in srgb, var(${tintVariable}) 20%, var(--background-primary))`,
+                    borderColor: `color-mix(in srgb, var(${tintVariable}) 35%, var(--border-primary))`,
+                  }
+                : {}),
             }}
             ref={columnRef}
-            className={'flex w-[256px] min-w-[256px] flex-col items-center pt-2'}
+            className={cn(
+              'flex w-[256px] min-w-[256px] flex-col items-center gap-1 rounded-400 border border-border-primary/70 pb-2 pt-2 shadow-sm transition-colors',
+              !tintVariable && 'bg-fill-content/40'
+            )}
           >
             <ColumnHeaderPrimitive
               rowCount={rows.length}

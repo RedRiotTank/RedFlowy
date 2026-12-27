@@ -5,6 +5,7 @@ import {
   FieldVisibility,
   useDatabaseContext,
   useFieldsSelector,
+  useGroupsSelector,
   useReadOnly,
   useRowMetaSelector,
   useRowOrdersSelector,
@@ -15,6 +16,7 @@ import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
 import { Cell } from '@/components/database/components/cell';
 import { useCellSelector, useFieldSelector } from '@/application/database-yjs/selector';
 import DatabaseRowContextMenu from '@/components/database/components/context-menu/DatabaseRowContextMenu';
+import ListGroup from '@/components/database/list/ListGroup';
 import { AppContextMenuPosition } from '@/components/_shared/context-menu/AppContextMenu';
 
 function ListField ({ fieldId, rowId, isPrimary }: { fieldId: FieldId; rowId: RowId; isPrimary?: boolean }) {
@@ -106,6 +108,7 @@ export function List () {
   const rows = useRowOrdersSelector();
   const fields = useFieldsSelector();
   const readOnly = useReadOnly();
+  const groups = useGroupsSelector();
   const { onRendered } = useDatabaseContext();
   const onNewRow = useNewRowDispatch();
   const { t } = useTranslation();
@@ -120,33 +123,55 @@ export function List () {
     void onNewRow({ tailing: true }).then(() => onRendered?.());
   }, [onNewRow, onRendered]);
 
+  const renderRow = useCallback(
+    (rowId: string) => (
+      <ListRow
+        key={rowId}
+        rowId={rowId}
+        primaryFieldId={primaryFieldId}
+        secondaryFieldIds={secondaryFieldIds}
+      />
+    ),
+    [primaryFieldId, secondaryFieldIds]
+  );
+
+  const flatList = (
+    <div className='flex w-full min-w-0 flex-1 flex-col'>
+      {rows?.map((row) => (
+        <ListRow
+          key={row.id}
+          rowId={row.id}
+          primaryFieldId={primaryFieldId}
+          secondaryFieldIds={secondaryFieldIds}
+        />
+      ))}
+      {!readOnly && (
+        <button
+          type='button'
+          onClick={handleNewRow}
+          className='flex h-10 w-full items-center gap-2 rounded-300 px-3 text-left text-sm font-medium text-text-secondary transition-colors hover:bg-fill-content-hover'
+        >
+          <PlusIcon className='h-5 w-5' />
+          {t('grid.row.newRow')}
+        </button>
+      )}
+      {!rows?.length && readOnly && (
+        <div className='flex h-24 items-center justify-center text-sm text-text-tertiary'>
+          {t('board.noGroup')}
+        </div>
+      )}
+    </div>
+  );
+
+  const activeGroupId = groups[0];
+
   return (
     <div className='flex w-full min-w-0 flex-1 flex-col px-3 pb-6 pt-1 text-sm'>
-      <div className='flex w-full min-w-0 flex-1 flex-col'>
-        {rows?.map((row) => (
-          <ListRow
-            key={row.id}
-            rowId={row.id}
-            primaryFieldId={primaryFieldId}
-            secondaryFieldIds={secondaryFieldIds}
-          />
-        ))}
-        {!readOnly && (
-          <button
-            type='button'
-            onClick={handleNewRow}
-            className='flex h-10 w-full items-center gap-2 rounded-300 px-3 text-left text-sm font-medium text-text-secondary transition-colors hover:bg-fill-content-hover'
-          >
-            <PlusIcon className='h-5 w-5' />
-            {t('grid.row.newRow')}
-          </button>
-        )}
-        {!rows?.length && readOnly && (
-          <div className='flex h-24 items-center justify-center text-sm text-text-tertiary'>
-            {t('board.noGroup')}
-          </div>
-        )}
-      </div>
+      {activeGroupId ? (
+        <ListGroup groupId={activeGroupId} renderRow={renderRow} fallback={flatList} />
+      ) : (
+        flatList
+      )}
     </div>
   );
 }

@@ -580,7 +580,10 @@ export function useBoardLayoutSettings() {
     const observerEvent = () => {
       const group = groups?.toArray()?.[0];
 
-      if (!group) return;
+      if (!group) {
+        setFieldId(null);
+        return;
+      }
 
       const groupFieldId = group.get(YjsDatabaseKey.field_id);
 
