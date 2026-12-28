@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -50,6 +50,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
     const [menuViewId, setMenuViewId] = useState<string | null>(null);
     const [addPanelOpen, setAddPanelOpen] = useState(false);
     const [editViewId, setEditViewId] = useState<string | null>(null);
+    const pendingFocusViewId = useRef<string | null>(null);
 
     const [tabsWidth, setTabsWidth] = useState<number | null>(null);
     const [tabsContainer, setTabsContainer] = useState<HTMLDivElement | null>(null);
@@ -179,6 +180,31 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
       [setSelectedViewId]
     );
 
+    const selectNewView = useCallback(
+      (viewId: string) => {
+        if (viewIds.includes(viewId)) {
+          pendingFocusViewId.current = null;
+          focusViewTab(viewId);
+          return;
+        }
+
+        // The folder outline refreshes asynchronously after creating a view.
+        // Wait until the new tab is part of the database view list before
+        // selecting it, otherwise DatabaseViews resets an unknown view id.
+        pendingFocusViewId.current = viewId;
+      },
+      [focusViewTab, viewIds]
+    );
+
+    useEffect(() => {
+      const pendingViewId = pendingFocusViewId.current;
+
+      if (pendingViewId && viewIds.includes(pendingViewId)) {
+        pendingFocusViewId.current = null;
+        focusViewTab(pendingViewId);
+      }
+    }, [focusViewTab, viewIds]);
+
     const handleAddView = useCallback(
       async (payload: AddViewSubmitPayload) => {
         setAddLoading(true);
@@ -192,7 +218,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
 
           await reloadView();
           setAddPanelOpen(false);
-          focusViewTab(viewId);
+          selectNewView(viewId);
 
           // eslint-disable-next-line
         } catch (e: any) {
@@ -201,7 +227,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
           setAddLoading(false);
         }
       },
-      [focusViewTab, onAddView, reloadView]
+      [onAddView, reloadView, selectNewView]
     );
 
     const handleDuplicateView = useCallback(
@@ -231,7 +257,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
           });
 
           await reloadView();
-          focusViewTab(newViewId);
+          selectNewView(newViewId);
           // eslint-disable-next-line
         } catch (e: any) {
           toast.error(e.message);
@@ -239,7 +265,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
           setAddLoading(false);
         }
       },
-      [focusViewTab, iidIndex, meta, onAddView, reloadView, t, views]
+      [iidIndex, meta, onAddView, reloadView, selectNewView, t, views]
     );
 
     useEffect(() => {

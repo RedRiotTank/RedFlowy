@@ -2202,22 +2202,30 @@ function generateBoardSetting(database: YDatabase): YDatabaseFieldSettings {
   return fieldSettingsMap;
 }
 
-function generateBoardLayoutSettings() {
-  const layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+function createBoardLayoutSetting() {
   const layoutSetting = new Y.Map() as YDatabaseBoardLayoutSetting;
 
   layoutSetting.set(YjsDatabaseKey.hide_ungrouped_column, true);
   layoutSetting.set(YjsDatabaseKey.collapse_hidden_groups, true);
-  layoutSettings.set('1', layoutSetting);
+  return layoutSetting;
+}
+
+function generateBoardLayoutSettings() {
+  const layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+
+  layoutSettings.set('1', createBoardLayoutSetting());
   return layoutSettings;
 }
 
-function generateCalendarLayoutSettings(fieldOrders: YDatabaseFieldOrders, database: YDatabase) {
-  const layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+function createCalendarLayoutSetting(
+  fieldOrders: YDatabaseFieldOrders | { id: string }[],
+  database: YDatabase
+) {
   const layoutSetting = new Y.Map() as YDatabaseCalendarLayoutSetting;
   let dateFieldId = '';
+  const orders = Array.isArray(fieldOrders) ? fieldOrders : fieldOrders.toArray();
 
-  fieldOrders?.toArray().some(({ id }) => {
+  orders.some(({ id }) => {
     const field = database.get(YjsDatabaseKey.fields)?.get(id);
 
     if (field && Number(field.get(YjsDatabaseKey.type)) === FieldType.DateTime) {
@@ -2240,7 +2248,16 @@ function generateCalendarLayoutSettings(fieldOrders: YDatabaseFieldOrders, datab
   layoutSetting.set(YjsDatabaseKey.document_templates, '[]');
   layoutSetting.set(YjsDatabaseKey.calendar_preview_field_ids, '[]');
   layoutSetting.set(YjsDatabaseKey.show_template_progress, true);
-  layoutSettings.set('2', layoutSetting);
+  return layoutSetting;
+}
+
+function generateCalendarLayoutSettings(
+  fieldOrders: YDatabaseFieldOrders | { id: string }[],
+  database: YDatabase
+) {
+  const layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+
+  layoutSettings.set('2', createCalendarLayoutSetting(fieldOrders, database));
   return layoutSettings;
 }
 
@@ -2440,11 +2457,15 @@ export function useUpdateCalendarAddPageTemplatesDispatch() {
   );
 }
 
-function generateBoardGroup(database: YDatabase, fieldOrders: YDatabaseFieldOrders) {
+function generateBoardGroup(
+  database: YDatabase,
+  fieldOrders: YDatabaseFieldOrders | { id: string }[]
+) {
   const groups = new Y.Array() as YDatabaseGroups;
   let groupField: YDatabaseField | undefined;
+  const orders = Array.isArray(fieldOrders) ? fieldOrders : fieldOrders.toArray();
 
-  fieldOrders.toArray().some(({ id }) => {
+  orders.some(({ id }) => {
     const field = database.get(YjsDatabaseKey.fields)?.get(id);
 
     if (!field) {
@@ -2548,6 +2569,13 @@ export function useAddDatabaseView() {
       );
       const sourceConfig =
         options.copyConfig && sourceView ? cloneDatabaseViewConfig(sourceView) : {};
+      // Read keys from the integrated source view: cloned Y types are detached
+      // until attached to the new view, and detached Y.Map.get() is empty.
+      const sourceLayoutSettings = options.copyConfig
+        ? sourceView?.get(YjsDatabaseKey.layout_settings)
+        : undefined;
+      const hasCopiedBoardSettings = Boolean(sourceLayoutSettings?.get('1'));
+      const hasCopiedCalendarSettings = Boolean(sourceLayoutSettings?.get('2'));
       const name = options.name?.trim() || DEFAULT_DATABASE_VIEW_NAMES[layout];
 
       const newViewId = await createFolderView({
@@ -2607,28 +2635,18 @@ export function useAddDatabaseView() {
 
             if (layout === DatabaseViewLayout.Board) {
               if (groups.length === 0) {
-                groups = generateBoardGroup(database, fieldOrders as unknown as YDatabaseFieldOrders) as unknown as Y.Array<unknown>;
+                groups = generateBoardGroup(database, fallbackFieldOrders) as unknown as Y.Array<unknown>;
               }
 
-              if (!layoutSettings.get('1')) {
-                const generated = generateBoardLayoutSettings();
-                const boardSetting = generated.get('1');
-
-                if (boardSetting) {
-                  layoutSettings.set('1', boardSetting);
-                }
+              if (!hasCopiedBoardSettings) {
+                layoutSettings.set('1', createBoardLayoutSetting());
               }
             } else if (layout === DatabaseViewLayout.Calendar) {
-              if (!layoutSettings.get('2')) {
-                const generated = generateCalendarLayoutSettings(
-                  fieldOrders as unknown as YDatabaseFieldOrders,
-                  database
+              if (!hasCopiedCalendarSettings) {
+                layoutSettings.set(
+                  '2',
+                  createCalendarLayoutSetting(fallbackFieldOrders, database)
                 );
-                const calendarSetting = generated.get('2');
-
-                if (calendarSetting) {
-                  layoutSettings.set('2', calendarSetting);
-                }
               }
             }
 
@@ -2745,25 +2763,26 @@ export function useUpdateDatabaseViewLayoutDispatch() {
               }
 
               if (!existingLayoutSettings?.get('1')) {
-                const generated = generateBoardLayoutSettings();
-                const boardSetting = generated.get('1');
-
                 if (existingLayoutSettings) {
-                  existingLayoutSettings.set('1', boardSetting);
+                  existingLayoutSettings.set('1', createBoardLayoutSetting());
                 } else {
-                  view.set(YjsDatabaseKey.layout_settings, generated);
+                  view.set(YjsDatabaseKey.layout_settings, generateBoardLayoutSettings());
                 }
               }
             } else if (layout === DatabaseViewLayout.Calendar) {
               if (!existingLayoutSettings?.get('2')) {
                 const fieldOrders = view.get(YjsDatabaseKey.field_orders);
-                const generated = generateCalendarLayoutSettings(fieldOrders, database);
-                const calendarSetting = generated.get('2');
 
                 if (existingLayoutSettings) {
-                  existingLayoutSettings.set('2', calendarSetting);
+                  existingLayoutSettings.set(
+                    '2',
+                    createCalendarLayoutSetting(fieldOrders, database)
+                  );
                 } else {
-                  view.set(YjsDatabaseKey.layout_settings, generated);
+                  view.set(
+                    YjsDatabaseKey.layout_settings,
+                    generateCalendarLayoutSettings(fieldOrders, database)
+                  );
                 }
               }
             }

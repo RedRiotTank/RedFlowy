@@ -46,7 +46,14 @@ export function cloneYValue<T>(value: T): T {
   }
 
   if (typeof value === 'bigint') {
-    // Yjs cannot store bigint values directly.
+    // Yjs cannot store bigint values directly; keep ordinary numeric config
+    // values numeric so layout settings round-trip correctly.
+    const numeric = Number(value);
+
+    if (Number.isSafeInteger(numeric)) {
+      return numeric as T;
+    }
+
     return value.toString() as T;
   }
 
