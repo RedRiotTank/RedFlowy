@@ -15,6 +15,7 @@ jest.mock('@/components/database/components/tabs/DatabaseLayoutIcon', () => ({
 }));
 
 import AddViewPanel from '@/components/database/components/tabs/AddViewPanel';
+import type { AddViewSubmitPayload } from '@/components/database/components/tabs/AddViewPanel';
 
 describe('AddViewPanel', () => {
   const views = [
@@ -31,7 +32,7 @@ describe('AddViewPanel', () => {
   ];
 
   it('creates a named view with the selected layout', () => {
-    const onSubmit = jest.fn();
+    const onSubmit: (payload: AddViewSubmitPayload) => void = jest.fn();
 
     render(<AddViewPanel views={views} onSubmit={onSubmit} />);
 
@@ -50,7 +51,7 @@ describe('AddViewPanel', () => {
   });
 
   it('copies configuration from an existing view', () => {
-    const onSubmit = jest.fn();
+    const onSubmit: (payload: AddViewSubmitPayload) => void = jest.fn();
 
     render(<AddViewPanel views={views} onSubmit={onSubmit} />);
 

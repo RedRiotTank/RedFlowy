@@ -131,6 +131,6 @@ describe('viewClone', () => {
 
     expect(clonedFieldSettings).not.toBe(fieldSettings);
     expect(clonedFieldSettings.get('status')).not.toBe(setting);
-    expect(clonedFieldSettings.get('status').get('visibility')).toBe(0);
+    expect(clonedFieldSettings.get('status')?.get('visibility')).toBe(0);
   });
 });
