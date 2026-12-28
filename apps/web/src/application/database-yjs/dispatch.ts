@@ -53,12 +53,15 @@ import { dateFilterFillData, filterFillData, getDefaultFilterCondition } from '@
 import { getOptionsFromRow, initialDatabaseRow } from '@/application/database-yjs/row';
 import { generateRowMeta, getMetaIdMap, getMetaJSON } from '@/application/database-yjs/row_meta';
 import { useBoardLayoutSettings, useFieldSelector, useFieldType } from '@/application/database-yjs/selector';
+import { cloneDatabaseViewConfig, cloneYValue } from '@/application/database-yjs/viewClone';
 import { executeOperations } from '@/application/slate-yjs/utils/yjs';
 import {
   DatabaseViewLayout,
   FieldId,
   RowId,
   UpdatePagePayload,
+  ViewExtra,
+  ViewIcon,
   ViewLayout,
   YDatabase,
   YDatabaseBoardLayoutSetting,
@@ -2476,82 +2479,157 @@ function generateBoardGroup(database: YDatabase, fieldOrders: YDatabaseFieldOrde
   return groups;
 }
 
+const DEFAULT_DATABASE_VIEW_NAMES: Record<DatabaseViewLayout, string> = {
+  [DatabaseViewLayout.Grid]: 'Table',
+  [DatabaseViewLayout.Board]: 'Board',
+  [DatabaseViewLayout.Calendar]: 'Calendar',
+  [DatabaseViewLayout.List]: 'List',
+  [DatabaseViewLayout.Gallery]: 'Gallery',
+};
+
+export interface AddDatabaseViewOptions {
+  layout: DatabaseViewLayout;
+  name?: string;
+  sourceViewId?: string;
+  copyConfig?: boolean;
+  icon?: ViewIcon | null;
+  extra?: Partial<ViewExtra>;
+}
+
+function cloneOrderItems<T extends Record<string, unknown>>(items: T[] | undefined): T[] {
+  return (items || []).map((item) => ({ ...cloneYValue(item) }));
+}
+
+function getViewLayoutForFolder(layout: DatabaseViewLayout): ViewLayout {
+  switch (layout) {
+    case DatabaseViewLayout.Board:
+      return ViewLayout.Board;
+    case DatabaseViewLayout.Calendar:
+      return ViewLayout.Calendar;
+    // List and Gallery are database layouts, while folder views only know
+    // Grid/Board/Calendar. Keep them under a Grid folder view.
+    case DatabaseViewLayout.List:
+    case DatabaseViewLayout.Gallery:
+    case DatabaseViewLayout.Grid:
+    default:
+      return ViewLayout.Grid;
+  }
+}
+
 export function useAddDatabaseView() {
-  const { iidIndex, createFolderView } = useDatabaseContext();
+  const { iidIndex, createFolderView, updatePage } = useDatabaseContext();
   const database = useDatabase();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
-    async (layout: DatabaseViewLayout) => {
+    async (layoutOrOptions: DatabaseViewLayout | AddDatabaseViewOptions) => {
       if (!createFolderView) {
         throw new Error('createFolderView not found');
       }
 
-      const viewLayout = {
-        [DatabaseViewLayout.Grid]: ViewLayout.Grid,
-        [DatabaseViewLayout.Board]: ViewLayout.Board,
-        [DatabaseViewLayout.Calendar]: ViewLayout.Calendar,
-        [DatabaseViewLayout.List]: ViewLayout.Grid,
-        [DatabaseViewLayout.Gallery]: ViewLayout.Grid,
-      }[layout];
-      const name = {
-        [DatabaseViewLayout.Grid]: 'Table',
-        [DatabaseViewLayout.Board]: 'Board',
-        [DatabaseViewLayout.Calendar]: 'Calendar',
-        [DatabaseViewLayout.List]: 'List',
-        [DatabaseViewLayout.Gallery]: 'Gallery',
-      }[layout];
+      const options: AddDatabaseViewOptions =
+        typeof layoutOrOptions === 'number' ? { layout: layoutOrOptions } : layoutOrOptions;
+      const layout = options.layout;
       const databaseId = database.get(YjsDatabaseKey.id);
+      const views = database.get(YjsDatabaseKey.views);
+      const sourceViewId = options.sourceViewId || iidIndex;
+      const sourceView = views?.get(sourceViewId) || views?.get(iidIndex);
+      const primaryView = views?.get(iidIndex);
+      const fallbackRowOrders = cloneOrderItems(
+        sourceView?.get(YjsDatabaseKey.row_orders)?.toArray() ||
+          primaryView?.get(YjsDatabaseKey.row_orders)?.toArray() ||
+          []
+      );
+      const fields = database.get(YjsDatabaseKey.fields);
+      const fallbackFieldOrders = cloneOrderItems(
+        sourceView?.get(YjsDatabaseKey.field_orders)?.toArray() ||
+          primaryView?.get(YjsDatabaseKey.field_orders)?.toArray() ||
+          Array.from(fields?.keys() || []).map((id) => ({ id }))
+      );
+      const sourceConfig =
+        options.copyConfig && sourceView ? cloneDatabaseViewConfig(sourceView) : {};
+      const name = options.name?.trim() || DEFAULT_DATABASE_VIEW_NAMES[layout];
 
       const newViewId = await createFolderView({
-        layout: viewLayout,
+        layout: getViewLayoutForFolder(layout),
         parentViewId: iidIndex,
         name,
         databaseId,
       });
-
-      const views = database.get(YjsDatabaseKey.views);
-      const refView = database.get(YjsDatabaseKey.views)?.get(iidIndex);
-      const refRowOrders = refView.get(YjsDatabaseKey.row_orders);
-      const refFieldOrders = refView.get(YjsDatabaseKey.field_orders);
 
       executeOperations(
         sharedRoot,
         [
           () => {
             const newView = new Y.Map() as YDatabaseView;
-            const rowOrders = new Y.Array() as YDatabaseRowOrders;
-            const fieldOrders = new Y.Array() as YDatabaseFieldOrders;
-            let fieldSettings = new Y.Map() as YDatabaseFieldSettings;
-            let layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
-            const filters = new Y.Array() as YDatabaseFilters;
-            const sorts = new Y.Array() as YDatabaseSorts;
-            let groups = new Y.Array() as YDatabaseGroups;
-            const calculations = new Y.Array() as YDatabaseCalculations;
 
-            refRowOrders.forEach((rowOrder) => {
-              const newRowOrder = {
-                ...rowOrder,
-              };
+            const getClonedArray = <T>(key: YjsDatabaseKey): Y.Array<T> => {
+              const configured = sourceConfig[key];
 
-              rowOrders.push([newRowOrder]);
-            });
+              if (configured instanceof Y.Array) {
+                return configured as Y.Array<T>;
+              }
 
-            refFieldOrders.forEach((fieldOrder) => {
-              const newFieldOrder = {
-                ...fieldOrder,
-              };
+              return new Y.Array<T>();
+            };
 
-              fieldOrders.push([newFieldOrder]);
-            });
+            const getClonedMap = (key: YjsDatabaseKey): Y.Map<unknown> => {
+              const configured = sourceConfig[key];
+
+              if (configured instanceof Y.Map) {
+                return configured;
+              }
+
+              return new Y.Map<unknown>();
+            };
+
+            const rowOrders = getClonedArray<{ id: string; height: number }>(YjsDatabaseKey.row_orders);
+            const fieldOrders = getClonedArray<{ id: string }>(YjsDatabaseKey.field_orders);
+
+            if (rowOrders.length === 0 && fallbackRowOrders.length > 0) {
+              rowOrders.push(fallbackRowOrders);
+            }
+
+            if (fieldOrders.length === 0 && fallbackFieldOrders.length > 0) {
+              fieldOrders.push(fallbackFieldOrders);
+            }
+
+            const filters = getClonedArray(YjsDatabaseKey.filters);
+            const sorts = getClonedArray(YjsDatabaseKey.sorts);
+            const calculations = getClonedArray(YjsDatabaseKey.calculations);
+            let groups = getClonedArray(YjsDatabaseKey.groups);
+            let fieldSettings = getClonedMap(YjsDatabaseKey.field_settings);
+            let layoutSettings = getClonedMap(YjsDatabaseKey.layout_settings);
+
+            if (!options.copyConfig && [DatabaseViewLayout.Board, DatabaseViewLayout.Calendar].includes(layout)) {
+              fieldSettings = generateBoardSetting(database) as unknown as Y.Map<unknown>;
+            }
 
             if (layout === DatabaseViewLayout.Board) {
-              groups = generateBoardGroup(database, refFieldOrders);
-              fieldSettings = generateBoardSetting(database);
-              layoutSettings = generateBoardLayoutSettings();
+              if (groups.length === 0) {
+                groups = generateBoardGroup(database, fieldOrders as unknown as YDatabaseFieldOrders) as unknown as Y.Array<unknown>;
+              }
+
+              if (!layoutSettings.get('1')) {
+                const generated = generateBoardLayoutSettings();
+                const boardSetting = generated.get('1');
+
+                if (boardSetting) {
+                  layoutSettings.set('1', boardSetting);
+                }
+              }
             } else if (layout === DatabaseViewLayout.Calendar) {
-              fieldSettings = generateBoardSetting(database);
-              layoutSettings = generateCalendarLayoutSettings(refFieldOrders, database);
+              if (!layoutSettings.get('2')) {
+                const generated = generateCalendarLayoutSettings(
+                  fieldOrders as unknown as YDatabaseFieldOrders,
+                  database
+                );
+                const calendarSetting = generated.get('2');
+
+                if (calendarSetting) {
+                  layoutSettings.set('2', calendarSetting);
+                }
+              }
             }
 
             newView.set(YjsDatabaseKey.database_id, databaseId);
@@ -2572,20 +2650,76 @@ export function useAddDatabaseView() {
             views.set(newViewId, newView);
           },
         ],
-        'addDatabaseView'
+        options.copyConfig ? 'duplicateDatabaseView' : 'addDatabaseView'
       );
+
+      // Folder views keep their icon/extra metadata outside the database
+      // collab. Copy those fields when duplicating a view.
+      if (updatePage && (options.icon || options.extra)) {
+        try {
+          await updatePage(newViewId, {
+            name,
+            ...(options.icon ? { icon: options.icon } : {}),
+            ...(options.extra ? { extra: options.extra } : {}),
+          });
+        } catch (error) {
+          console.error('Failed to copy database view metadata', error);
+        }
+      }
+
       return newViewId;
     },
-    [createFolderView, database, iidIndex, sharedRoot]
+    [createFolderView, database, iidIndex, sharedRoot, updatePage]
   );
 }
 
-export function useUpdateDatabaseLayout(viewId: string) {
+export function useDuplicateDatabaseView() {
+  const database = useDatabase();
+  const addDatabaseView = useAddDatabaseView();
+
+  return useCallback(
+    async (
+      viewId: string,
+      options?: {
+        name?: string;
+        sourceName?: string;
+        icon?: ViewIcon | null;
+        extra?: Partial<ViewExtra>;
+      }
+    ) => {
+      const sourceView = database.get(YjsDatabaseKey.views)?.get(viewId);
+
+      if (!sourceView) {
+        throw new Error('View not found');
+      }
+
+      const layout = Number(sourceView.get(YjsDatabaseKey.layout)) as DatabaseViewLayout;
+      const sourceName =
+        options?.sourceName?.trim() ||
+        String(sourceView.get(YjsDatabaseKey.name) || '').trim() ||
+        DEFAULT_DATABASE_VIEW_NAMES[layout] ||
+        'Untitled';
+      const name = options?.name?.trim() || `${sourceName} copy`;
+
+      return addDatabaseView({
+        layout,
+        name,
+        sourceViewId: viewId,
+        copyConfig: true,
+        icon: options?.icon,
+        extra: options?.extra,
+      });
+    },
+    [addDatabaseView, database]
+  );
+}
+
+export function useUpdateDatabaseViewLayoutDispatch() {
   const database = useDatabase();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
-    (layout: DatabaseViewLayout) => {
+    (viewId: string, layout: DatabaseViewLayout) => {
       executeOperations(
         sharedRoot,
         [
@@ -2635,12 +2769,24 @@ export function useUpdateDatabaseLayout(viewId: string) {
             }
 
             view.set(YjsDatabaseKey.layout, layout);
+            view.set(YjsDatabaseKey.modified_at, String(dayjs().unix()));
           },
         ],
         'updateDatabaseLayout'
       );
     },
-    [database, sharedRoot, viewId]
+    [database, sharedRoot]
+  );
+}
+
+export function useUpdateDatabaseLayout(viewId: string) {
+  const updateDatabaseViewLayout = useUpdateDatabaseViewLayoutDispatch();
+
+  return useCallback(
+    (layout: DatabaseViewLayout) => {
+      updateDatabaseViewLayout(viewId, layout);
+    },
+    [updateDatabaseViewLayout, viewId]
   );
 }
 

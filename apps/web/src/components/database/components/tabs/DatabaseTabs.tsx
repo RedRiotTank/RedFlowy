@@ -12,8 +12,12 @@ import RenameModal from '@/components/app/view-actions/RenameModal';
 import { DatabaseActions } from '@/components/database/components/conditions';
 import DeleteViewConfirm from '@/components/database/components/tabs/DeleteViewConfirm';
 import { DatabaseViewActions } from '@/components/database/components/tabs/ViewActions';
+import AddViewPanel from '@/components/database/components/tabs/AddViewPanel';
+import type { AddViewSubmitPayload } from '@/components/database/components/tabs/AddViewPanel';
+import EditViewDialog from '@/components/database/components/tabs/EditViewDialog';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { TabLabel, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -44,6 +48,8 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState<string | null>();
     const [renameViewId, setRenameViewId] = useState<string | null>();
     const [menuViewId, setMenuViewId] = useState<string | null>(null);
+    const [addPanelOpen, setAddPanelOpen] = useState(false);
+    const [editViewId, setEditViewId] = useState<string | null>(null);
 
     const [tabsWidth, setTabsWidth] = useState<number | null>(null);
     const [tabsContainer, setTabsContainer] = useState<HTMLDivElement | null>(null);
@@ -128,6 +134,11 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
       return meta?.children.find((v) => v.view_id === menuViewId);
     }, [iidIndex, menuViewId, meta]);
 
+    const editView = useMemo(() => {
+      if (editViewId === iidIndex) return meta;
+      return meta?.children.find((v) => v.view_id === editViewId);
+    }, [editViewId, iidIndex, meta]);
+
     const visibleViewIds = useMemo(() => {
       return viewIds.filter((viewId) => {
         const databaseView = views?.get(viewId) as YDatabaseView | null;
@@ -136,21 +147,52 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
       });
     }, [viewIds, views]);
 
+    const addSourceViews = useMemo(() => {
+      return visibleViewIds
+        .map((viewId) => {
+          const view = views?.get(viewId) as YDatabaseView | null;
+
+          if (!view) return null;
+          const folderView = viewId === iidIndex ? meta : meta?.children?.find((v) => v.view_id === viewId);
+          const layout = Number(view.get(YjsDatabaseKey.layout)) as DatabaseViewLayout;
+
+          return {
+            viewId,
+            name: folderView?.name || String(view.get(YjsDatabaseKey.name) || ''),
+            layout: Number.isNaN(layout) ? DatabaseViewLayout.Grid : layout,
+          };
+        })
+        .filter(Boolean) as { viewId: string; name: string; layout: DatabaseViewLayout }[];
+    }, [iidIndex, meta, views, visibleViewIds]);
+
+    const focusViewTab = useCallback(
+      (viewId: string) => {
+        setSelectedViewId?.(viewId);
+        setTimeout(() => {
+          document.getElementById(`view-tab-${viewId}`)?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'nearest',
+            inline: 'center',
+          });
+        }, 200); // scroll to the new tab
+      },
+      [setSelectedViewId]
+    );
+
     const handleAddView = useCallback(
-      async (layout: DatabaseViewLayout) => {
+      async (payload: AddViewSubmitPayload) => {
         setAddLoading(true);
         try {
-          const viewId = await onAddView(layout);
+          const viewId = await onAddView({
+            layout: payload.layout,
+            name: payload.name,
+            sourceViewId: payload.sourceViewId,
+            copyConfig: payload.copyConfig,
+          });
 
           await reloadView();
-          setSelectedViewId?.(viewId);
-          setTimeout(() => {
-            document.getElementById(`view-tab-${viewId}`)?.scrollIntoView({
-              behavior: 'smooth',
-              block: 'nearest',
-              inline: 'center',
-            });
-          }, 200); // scroll to the new tab
+          setAddPanelOpen(false);
+          focusViewTab(viewId);
 
           // eslint-disable-next-line
         } catch (e: any) {
@@ -159,7 +201,45 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
           setAddLoading(false);
         }
       },
-      [onAddView, setSelectedViewId, reloadView]
+      [focusViewTab, onAddView, reloadView]
+    );
+
+    const handleDuplicateView = useCallback(
+      async (viewId: string) => {
+        setAddLoading(true);
+        try {
+          const sourceView = views?.get(viewId) as YDatabaseView | null;
+
+          if (!sourceView) {
+            throw new Error('View not found');
+          }
+
+          const sourceLayout = Number(sourceView.get(YjsDatabaseKey.layout)) as DatabaseViewLayout;
+          const sourceFolder =
+            viewId === iidIndex ? meta : meta?.children?.find((view) => view.view_id === viewId);
+          const baseName =
+            sourceFolder?.name?.trim() ||
+            String(sourceView.get(YjsDatabaseKey.name) || '').trim() ||
+            t('untitled');
+          const newViewId = await onAddView({
+            layout: sourceLayout,
+            name: `${baseName} copy`,
+            sourceViewId: viewId,
+            copyConfig: true,
+            icon: sourceFolder?.icon || undefined,
+            extra: sourceFolder?.extra || undefined,
+          });
+
+          await reloadView();
+          focusViewTab(newViewId);
+          // eslint-disable-next-line
+        } catch (e: any) {
+          toast.error(e.message);
+        } finally {
+          setAddLoading(false);
+        }
+      },
+      [focusViewTab, iidIndex, meta, onAddView, reloadView, t, views]
     );
 
     useEffect(() => {
@@ -376,6 +456,14 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
                                   onOpenRenameModal={(viewId: string) => {
                                     setRenameViewId(viewId);
                                   }}
+                                  onDuplicateView={(viewId: string) => {
+                                    setMenuViewId(null);
+                                    void handleDuplicateView(viewId);
+                                  }}
+                                  onOpenEditView={(viewId: string) => {
+                                    setMenuViewId(null);
+                                    setEditViewId(viewId);
+                                  }}
                                   deleteDisabled={visibleViewIds.length <= 1}
                                   view={menuView}
                                   onUpdatedIcon={reloadView}
@@ -392,65 +480,39 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
             </AFScroller>
 
             {!readOnly && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              <Popover
+                open={addPanelOpen}
+                onOpenChange={(open) => {
+                  if (!addLoading) {
+                    setAddPanelOpen(open);
+                  }
+                }}
+              >
+                <PopoverTrigger asChild>
                   <Button
                     size={'icon'}
                     variant={'ghost'}
                     loading={addLoading}
+                    data-testid='add-view-button'
                     className={'mx-1.5 mb-1.5 text-icon-secondary'}
                   >
                     {addLoading ? <Progress variant={'inherit'} /> : <PlusIcon className={'h-5 w-5'} />}
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
+                </PopoverTrigger>
+                <PopoverContent
                   side={'bottom'}
                   align={'start'}
-                  className={'!min-w-[120px]'}
+                  className={'p-3'}
                   onCloseAutoFocus={(e) => e.preventDefault()}
                 >
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      void handleAddView(DatabaseViewLayout.Grid);
-                    }}
-                  >
-                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Grid} />
-                    Table
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      void handleAddView(DatabaseViewLayout.Board);
-                    }}
-                  >
-                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Board} />
-                    Board
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      void handleAddView(DatabaseViewLayout.Calendar);
-                    }}
-                  >
-                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Calendar} />
-                    Calendar
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      void handleAddView(DatabaseViewLayout.List);
-                    }}
-                  >
-                    <DatabaseLayoutIcon layout={DatabaseViewLayout.List} />
-                    List
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      void handleAddView(DatabaseViewLayout.Gallery);
-                    }}
-                  >
-                    <DatabaseLayoutIcon layout={DatabaseViewLayout.Gallery} />
-                    Gallery
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  <AddViewPanel
+                    views={addSourceViews}
+                    loading={addLoading}
+                    onSubmit={handleAddView}
+                    onCancel={() => setAddPanelOpen(false)}
+                  />
+                </PopoverContent>
+              </Popover>
             )}
           </div>
 
@@ -489,10 +551,24 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
             const remaining = visibleViewIds.filter((id) => id !== deletedId);
 
             if (setSelectedViewId) {
-              setSelectedViewId(remaining[0] || meta.view_id);
+              if (selectedViewId && selectedViewId !== deletedId && remaining.includes(selectedViewId)) {
+                setSelectedViewId(selectedViewId);
+              } else {
+                setSelectedViewId(remaining[0] || meta.view_id);
+              }
             }
 
             setDeleteConfirmOpen(null);
+            void reloadView();
+          }}
+        />
+        <EditViewDialog
+          open={Boolean(editViewId)}
+          viewId={editViewId || ''}
+          folderView={editView}
+          databaseView={editViewId ? (views?.get(editViewId) as YDatabaseView | null) : null}
+          onClose={() => setEditViewId(null)}
+          onSaved={() => {
             void reloadView();
           }}
         />

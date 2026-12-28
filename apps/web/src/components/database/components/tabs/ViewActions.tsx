@@ -5,14 +5,18 @@ import { toast } from 'sonner';
 import { useDatabaseContext } from '@/application/database-yjs';
 import { View, ViewIconType } from '@/application/types';
 import { ReactComponent as DeleteIcon } from '@/assets/icons/delete.svg';
+import { ReactComponent as DuplicateIcon } from '@/assets/icons/duplicate.svg';
 import { ReactComponent as EditIcon } from '@/assets/icons/edit.svg';
 import { ReactComponent as EmojiIcon } from '@/assets/icons/emoji.svg';
-import { DropdownMenuGroup, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { ReactComponent as LayoutIcon } from '@/assets/icons/layout.svg';
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { CustomIconPopover } from '@/components/_shared/cutsom-icon';
 
 export function DatabaseViewActions({
   onOpenRenameModal,
   onOpenDeleteModal,
+  onOpenEditView,
+  onDuplicateView,
   onClose,
   view,
   deleteDisabled,
@@ -24,6 +28,8 @@ export function DatabaseViewActions({
   onClose: () => void;
   onOpenRenameModal: (viewId: string) => void;
   onOpenDeleteModal: (viewId: string) => void;
+  onOpenEditView?: (viewId: string) => void;
+  onDuplicateView?: (viewId: string) => void;
 }) {
   const { updatePage, uploadFile } = useDatabaseContext();
   const { t } = useTranslation();
@@ -98,6 +104,29 @@ export function DatabaseViewActions({
           {t('disclosureAction.changeIcon')}
         </DropdownMenuItem>
       </CustomIconPopover>
+      {onDuplicateView && (
+        <DropdownMenuItem
+          onSelect={() => {
+            onClose();
+            onDuplicateView(view.view_id);
+          }}
+        >
+          <DuplicateIcon />
+          {t('grid.settings.duplicateView')}
+        </DropdownMenuItem>
+      )}
+      {onOpenEditView && (
+        <DropdownMenuItem
+          onSelect={() => {
+            onClose();
+            onOpenEditView(view.view_id);
+          }}
+        >
+          <LayoutIcon />
+          {t('grid.settings.editView')}
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuSeparator />
       <DropdownMenuItem
         disabled={deleteDisabled}
         variant={'destructive'}

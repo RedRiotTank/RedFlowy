@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { useDatabaseViewLayout } from '@/application/database-yjs';
 import { DatabaseViewLayout } from '@/application/types';
 import DeletePropertyConfirm from '@/components/database/components/property/DeletePropertyConfirm';
 import BoardSettingGroup from '@/components/database/components/settings/BoardSettingGroup';
@@ -16,6 +17,8 @@ import {
 function ListSettings({ children }: { children: React.ReactNode }) {
   const [newPropertyOpen, setNewPropertyOpen] = useState(false);
   const [deleteFieldId, setDeleteFieldId] = useState<string | null>(null);
+  const rawLayout = useDatabaseViewLayout();
+  const layout = rawLayout === null ? DatabaseViewLayout.List : rawLayout;
 
   return (
     <>
@@ -34,7 +37,7 @@ function ListSettings({ children }: { children: React.ReactNode }) {
               onRequestNewProperty={() => setNewPropertyOpen(true)}
               onRequestDelete={(fieldId) => setDeleteFieldId(fieldId)}
             />
-            <Layout currentLayout={DatabaseViewLayout.List} />
+            <Layout currentLayout={layout} />
             <BoardSettingGroup allowNone />
           </DropdownMenuGroup>
         </DropdownMenuContent>

@@ -62,9 +62,11 @@ function Database(props: Database2Props) {
     navigateToView,
   } = props;
   const database = doc.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.database) as YDatabase | null;
-  const view = database?.get(YjsDatabaseKey.views)?.get(iidIndex);
+  const primaryView = database?.get(YjsDatabaseKey.views)?.get(iidIndex);
+  const activeView = database?.get(YjsDatabaseKey.views)?.get(viewId);
 
-  const rowOrders = view?.get(YjsDatabaseKey.row_orders);
+  const primaryRowOrders = primaryView?.get(YjsDatabaseKey.row_orders);
+  const activeRowOrders = activeView?.get(YjsDatabaseKey.row_orders);
   const [rowIds, setRowIds] = useState<RowId[]>([]);
   const [rowDocMap, setRowDocMap] = useState<Record<RowId, YDoc> | null>(null);
 
@@ -116,17 +118,28 @@ function Database(props: Database2Props) {
   );
 
   const handleUpdateRowDocMap = useCallback(async () => {
-    setRowIds(rowOrders?.toJSON().map(({ id }: { id: string }) => id) || []);
-  }, [rowOrders]);
+    const ids = new Set<string>();
+    const activeIds = activeRowOrders?.toJSON() || [];
+    const primaryIds = primaryRowOrders?.toJSON() || [];
+
+    // Each saved view owns its row order. Load documents for the active view
+    // and keep the primary view's rows available for row pages/modals.
+    activeIds.forEach(({ id }: { id: string }) => ids.add(id));
+    primaryIds.forEach(({ id }: { id: string }) => ids.add(id));
+
+    setRowIds(Array.from(ids));
+  }, [activeRowOrders, primaryRowOrders]);
 
   useEffect(() => {
     void handleUpdateRowDocMap();
 
-    rowOrders?.observe(handleUpdateRowDocMap);
+    activeRowOrders?.observe(handleUpdateRowDocMap);
+    primaryRowOrders?.observe(handleUpdateRowDocMap);
     return () => {
-      rowOrders?.unobserve(handleUpdateRowDocMap);
+      activeRowOrders?.unobserve(handleUpdateRowDocMap);
+      primaryRowOrders?.unobserve(handleUpdateRowDocMap);
     };
-  }, [handleUpdateRowDocMap, rowOrders]);
+  }, [activeRowOrders, handleUpdateRowDocMap, primaryRowOrders]);
 
   const [openModalRowId, setOpenModalRowId] = useState<string | null>(null);
   const [openModalViewId, setOpenModalViewId] = useState<string | null>(null);

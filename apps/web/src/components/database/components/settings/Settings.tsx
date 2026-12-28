@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 
-import { useDatabaseView } from '@/application/database-yjs';
-import { DatabaseViewLayout, YjsDatabaseKey } from '@/application/types';
+import { useDatabaseViewLayout } from '@/application/database-yjs';
+import { DatabaseViewLayout } from '@/application/types';
 import BoardSettings from '@/components/database/components/settings/BoardSettings';
 
 import GridSettings from './GridSettings';
@@ -12,9 +12,7 @@ function Settings ({
 }: {
   children: React.ReactNode;
 }) {
-  const view = useDatabaseView();
-
-  const layout = Number(view?.get(YjsDatabaseKey.layout));
+  const layout = useDatabaseViewLayout();
 
   const Component = useMemo(() => {
 

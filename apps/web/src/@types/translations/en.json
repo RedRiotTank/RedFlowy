@@ -1419,6 +1419,19 @@
       "createView": "New view",
       "duplicateView": "Duplicate view",
       "deleteView": "Delete view",
+      "viewName": "View name",
+      "viewNamePlaceholder": "Enter view name",
+      "startFrom": "Start from",
+      "blankView": "Blank view",
+      "copySettingsFrom": "Copy settings from",
+      "createViewAction": "Create view",
+      "viewLayouts": {
+        "table": "Table",
+        "board": "Board",
+        "calendar": "Calendar",
+        "list": "List",
+        "gallery": "Gallery"
+      },
       "numberOfVisibleFields": "{} shown"
     },
     "filter": {

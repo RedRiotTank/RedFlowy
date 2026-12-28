@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 
+import { useDatabaseViewLayout } from '@/application/database-yjs';
 import { DatabaseViewLayout } from '@/application/types';
+import DeletePropertyConfirm from '@/components/database/components/property/DeletePropertyConfirm';
 import BoardSettingGroup from '@/components/database/components/settings/BoardSettingGroup';
 import Layout from '@/components/database/components/settings/Layout';
+import NewPropertyDialog from '@/components/database/components/settings/NewPropertyDialog';
 import Properties from '@/components/database/components/settings/Properties';
 import {
   DropdownMenu,
@@ -12,24 +15,40 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 function BoardSettings({ children }: { children: React.ReactNode }) {
+  const [newPropertyOpen, setNewPropertyOpen] = useState(false);
+  const [deleteFieldId, setDeleteFieldId] = useState<string | null>(null);
+  const rawLayout = useDatabaseViewLayout();
+  const layout = rawLayout === null ? DatabaseViewLayout.Board : rawLayout;
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <div className={'h-7 w-7'}>{children}</div>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        onCloseAutoFocus={(e) => e.preventDefault()}
-        side={'bottom'}
-        align={'end'}
-        className={'!min-w-[120px]'}
-      >
-        <DropdownMenuGroup>
-          <Properties />
-          <Layout currentLayout={DatabaseViewLayout.Board} />
-          <BoardSettingGroup />
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <div className={'h-7 w-7'}>{children}</div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          side={'bottom'}
+          align={'end'}
+          className={'!min-w-[120px]'}
+        >
+          <DropdownMenuGroup>
+            <Properties
+              onRequestNewProperty={() => setNewPropertyOpen(true)}
+              onRequestDelete={(fieldId) => setDeleteFieldId(fieldId)}
+            />
+            <Layout currentLayout={layout} />
+            <BoardSettingGroup />
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <NewPropertyDialog open={newPropertyOpen} onClose={() => setNewPropertyOpen(false)} />
+      <DeletePropertyConfirm
+        open={Boolean(deleteFieldId)}
+        fieldId={deleteFieldId || ''}
+        onClose={() => setDeleteFieldId(null)}
+      />
+    </>
   );
 }
 
