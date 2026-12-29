@@ -26,7 +26,7 @@ pub(crate) fn collect_entry_resources(
   walk_path: &Path,
   relative_path: Option<&Path>,
 ) -> Vec<Resource> {
-  let image_extensions = ["jpg", "jpeg", "png"];
+  let image_extensions = ["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "avif"];
   let file_extensions = ["zip"];
 
   let mut image_paths = Vec::new();
@@ -854,6 +854,35 @@ mod extract_delta_link_tests {
     assert_eq!(delta_link.link, "file-with-special-chars-@#$%.jpg");
     assert_eq!(delta_link.start, 0);
     assert_eq!(delta_link.end, input.len());
+  }
+}
+
+#[cfg(test)]
+mod resource_tests {
+  use super::*;
+
+  #[test]
+  fn test_collect_entry_resources_accepts_extended_image_formats() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let path = temp_dir.path();
+
+    for name in ["image.png", "photo.JPG", "anim.gif", "pic.webp", "icon.svg", "raw.avif", "doc.pdf"] {
+      fs::write(path.join(name), b"data").unwrap();
+    }
+
+    let resources = collect_entry_resources(path, None);
+    let file_paths = resources
+      .iter()
+      .flat_map(|resource| resource.file_paths())
+      .collect::<Vec<_>>();
+
+    for expected in ["image.png", "photo.JPG", "anim.gif", "pic.webp", "icon.svg", "raw.avif"] {
+      assert!(
+        file_paths.iter().any(|p| p.file_name().and_then(|n| n.to_str()) == Some(expected)),
+        "missing resource {expected}"
+      );
+    }
+    assert!(!file_paths.iter().any(|p| p.file_name().and_then(|n| n.to_str()) == Some("doc.pdf")));
   }
 }
 

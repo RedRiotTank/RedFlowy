@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
+  FieldType,
   FieldVisibility,
   useDatabaseView,
   usePrimaryFieldId,
   usePropertiesSelector,
   useReadOnly,
   useRowDocMap,
+  useRowLayoutSettings,
 } from '@/application/database-yjs';
+import type { RowPropertyDisplayMode } from '@/application/database-yjs';
 import { useReorderColumnDispatch } from '@/application/database-yjs/dispatch';
 import { DatabaseViewLayout, YjsDatabaseKey, YjsEditorKey } from '@/application/types';
 import RowNewProperty from '@/components/database/components/database-row/RowNewProperty';
@@ -22,7 +25,8 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
   const [isFilterHidden, setIsFilterHidden] = useState(true);
   const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
 
-  const { properties, hiddenProperties } = usePropertiesSelector(isFilterHidden);
+  const { properties } = usePropertiesSelector(false);
+  const rowLayout = useRowLayoutSettings();
   const readOnly = useReadOnly();
   const view = useDatabaseView();
   const rowDocMap = useRowDocMap();
@@ -43,24 +47,43 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
     };
   }, [rowDocMap, rowId, view]);
 
-  const emptyHideWhenEmptyIds = useMemo(() => {
-    const result = new Set<string>();
+  const allFields = useMemo(() => {
+    return properties.filter(
+      (column) => column.id !== primaryFieldId && column.type !== FieldType.Relation
+    );
+  }, [properties, primaryFieldId]);
 
-    if (isCalendarView) return result;
-
+  const propertyModes = useMemo(() => {
+    const result = new Map<string, RowPropertyDisplayMode>();
     const fieldSettings = view?.get(YjsDatabaseKey.field_settings);
     const row = rowDocMap?.[rowId]?.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.database_row);
     const cells = row?.get(YjsDatabaseKey.cells);
 
-    properties.forEach((column) => {
-      if (column.id === primaryFieldId) return;
+    if (isCalendarView) return result;
 
+    allFields.forEach((column) => {
       const visibilitySetting = fieldSettings?.get(column.id);
       const visibility = visibilitySetting?.has(YjsDatabaseKey.visibility)
         ? (Number(visibilitySetting.get(YjsDatabaseKey.visibility)) as FieldVisibility)
         : FieldVisibility.AlwaysShown;
+      const configured = rowLayout.properties?.[column.id];
+      const mode: RowPropertyDisplayMode =
+        configured ||
+        (visibility === FieldVisibility.AlwaysHidden
+          ? 'collapsed'
+          : visibility === FieldVisibility.HideWhenEmpty
+            ? 'hide_when_empty'
+            : 'always');
 
-      if (visibility !== FieldVisibility.HideWhenEmpty) return;
+      if (mode === 'always') {
+        result.set(column.id, mode);
+        return;
+      }
+
+      if (mode === 'collapsed') {
+        result.set(column.id, mode);
+        return;
+      }
 
       const cell = cells?.get(column.id);
       const data = cell?.get(YjsDatabaseKey.data);
@@ -70,32 +93,23 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
         data === '' ||
         (Array.isArray(data) && data.length === 0);
 
-      if (isEmpty) {
-        result.add(column.id);
-      }
+      result.set(column.id, isEmpty ? 'hide_when_empty' : 'always');
     });
 
     return result;
     // rowVisibilityClock intentionally triggers recomputation on collaborative cell updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCalendarView, primaryFieldId, properties, rowDocMap, rowId, rowVisibilityClock, view]);
+  }, [allFields, isCalendarView, rowDocMap, rowId, rowLayout.properties, rowVisibilityClock, view]);
 
   const collapsibleHiddenIds = useMemo(() => {
     const ids = new Set<string>();
 
-    hiddenProperties.forEach((property) => {
-      if (property.id !== primaryFieldId) ids.add(property.id);
-    });
-    emptyHideWhenEmptyIds.forEach((id) => {
-      if (id !== primaryFieldId) ids.add(id);
+    propertyModes.forEach((mode, id) => {
+      if (mode === 'collapsed' || mode === 'hide_when_empty') ids.add(id);
     });
 
     return ids;
-  }, [emptyHideWhenEmptyIds, hiddenProperties, primaryFieldId]);
-
-  const allFields = useMemo(() => {
-    return properties.filter((column) => column.id !== primaryFieldId);
-  }, [properties, primaryFieldId]);
+  }, [propertyModes]);
 
   const visibleFields = useMemo(() => {
     return allFields.filter((column) => !collapsibleHiddenIds.has(column.id));
@@ -165,6 +179,7 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
     <DragContext.Provider value={dragContentValue}>
       <div
         ref={setDom}
+        data-testid='row-properties-section'
         className={cn(
           'row-properties flex w-full flex-col py-2',
           readOnly ? 'px-24 max-sm:px-6' : 'px-[70px] max-sm:px-2'
@@ -181,38 +196,25 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
             />
           );
         })}
-        {!readOnly && (
-          <>
-            <RowSwitchFieldsHidden
-              hideCount={collapsibleHiddenIds.size}
-              isFilterHidden={isFilterHidden}
-              onToggleSwitchFieldsHidden={() => {
-                setIsFilterHidden((prev) => !prev);
-              }}
+        <RowSwitchFieldsHidden
+          hideCount={collapsibleHiddenIds.size}
+          isFilterHidden={isFilterHidden}
+          onToggleSwitchFieldsHidden={() => {
+            setIsFilterHidden((prev) => !prev);
+          }}
+        />
+        {expandedHiddenFields.map((field) => {
+          return (
+            <RowProperty
+              key={field.id}
+              rowId={rowId}
+              fieldId={field.id}
+              isActive={activePropertyId === field.id}
+              setActivePropertyId={setActivePropertyId}
             />
-            {expandedHiddenFields.map((field) => {
-              return (
-                <RowProperty
-                  key={field.id}
-                  rowId={rowId}
-                  fieldId={field.id}
-                  isActive={activePropertyId === field.id}
-                  setActivePropertyId={setActivePropertyId}
-                />
-              );
-            })}
-            <RowNewProperty setActivePropertyId={setActivePropertyId} />
-          </>
-        )}
-        {readOnly && expandedHiddenFields.map((field) => (
-          <RowProperty
-            key={field.id}
-            rowId={rowId}
-            fieldId={field.id}
-            isActive={activePropertyId === field.id}
-            setActivePropertyId={setActivePropertyId}
-          />
-        ))}
+          );
+        })}
+        {!readOnly && <RowNewProperty setActivePropertyId={setActivePropertyId} />}
       </div>
     </DragContext.Provider>
   );

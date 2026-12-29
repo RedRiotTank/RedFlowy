@@ -54,6 +54,7 @@ import { getOptionsFromRow, initialDatabaseRow } from '@/application/database-yj
 import { generateRowMeta, getMetaIdMap, getMetaJSON } from '@/application/database-yjs/row_meta';
 import { useBoardLayoutSettings, useFieldSelector, useFieldType } from '@/application/database-yjs/selector';
 import { cloneDatabaseViewConfig, cloneYValue } from '@/application/database-yjs/viewClone';
+import { parseViewOrders, VIEW_ORDERS_KEY } from '@/application/database-yjs/viewOrders';
 import { executeOperations } from '@/application/slate-yjs/utils/yjs';
 import {
   DatabaseViewLayout,
@@ -2877,6 +2878,38 @@ export function useDeleteView() {
       );
     },
     [database, deletePage, iidIndex, sharedRoot]
+  );
+}
+
+export function useReorderDatabaseViewsDispatch() {
+  const database = useDatabase();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (orderedIds: string[]) => {
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            const views = database.get(YjsDatabaseKey.views);
+
+            if (!views) return;
+            const allIds = Array.from(views.keys());
+            const stored = parseViewOrders(database.get(YjsDatabaseKey.view_orders));
+            const base = [
+              ...stored.filter((id) => allIds.includes(id)),
+              ...allIds.filter((id) => !stored.includes(id)),
+            ];
+            const requested = orderedIds.filter((id) => allIds.includes(id));
+            const nextOrder = [...requested, ...base.filter((id) => !requested.includes(id))];
+
+            database.set(VIEW_ORDERS_KEY, JSON.stringify(nextOrder));
+          },
+        ],
+        'reorderDatabaseViews'
+      );
+    },
+    [database, sharedRoot]
   );
 }
 

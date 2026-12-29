@@ -1,9 +1,14 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { useDatabase, useDatabaseContext } from '@/application/database-yjs';
-import { useAddDatabaseView, useUpdateDatabaseView } from '@/application/database-yjs/dispatch';
+import {
+  useAddDatabaseView,
+  useReorderDatabaseViewsDispatch,
+  useUpdateDatabaseView,
+} from '@/application/database-yjs/dispatch';
 import { DatabaseViewLayout, View, ViewLayout, YDatabaseView, YjsDatabaseKey } from '@/application/types';
 import { ReactComponent as ChevronLeft } from '@/assets/icons/alt_arrow_left.svg';
 import { ReactComponent as ChevronRight } from '@/assets/icons/alt_arrow_right.svg';
@@ -24,6 +29,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { AFScroller } from '@/components/_shared/scroller';
 import DatabaseLayoutIcon from '@/components/database/components/tabs/DatabaseLayoutIcon';
 import PageIcon from '@/components/_shared/view-icon/PageIcon';
+import { cn } from '@/lib/utils';
 
 export interface DatabaseTabBarProps {
   viewIds: string[];
@@ -40,6 +46,7 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
     const views = useDatabase().get(YjsDatabaseKey.views);
     const context = useDatabaseContext();
     const onAddView = useAddDatabaseView();
+    const reorderViews = useReorderDatabaseViewsDispatch();
     const { loadViewMeta, readOnly, showActions = true } = context;
     const updatePage = useUpdateDatabaseView();
     const [meta, setMeta] = useState<View | null>(null);
@@ -51,6 +58,10 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
     const [addPanelOpen, setAddPanelOpen] = useState(false);
     const [editViewId, setEditViewId] = useState<string | null>(null);
     const pendingFocusViewId = useRef<string | null>(null);
+    const [dragViewId, setDragViewId] = useState<string | null>(null);
+    const [dropTarget, setDropTarget] = useState<{ viewId: string; side: 'before' | 'after' } | null>(null);
+    const suppressClickRef = useRef(false);
+    const dragCleanupRef = useRef<(() => void) | null>(null);
 
     const [tabsWidth, setTabsWidth] = useState<number | null>(null);
     const [tabsContainer, setTabsContainer] = useState<HTMLDivElement | null>(null);
@@ -165,6 +176,109 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
         })
         .filter(Boolean) as { viewId: string; name: string; layout: DatabaseViewLayout }[];
     }, [iidIndex, meta, views, visibleViewIds]);
+
+    useEffect(() => {
+      return () => {
+        dragCleanupRef.current?.();
+      };
+    }, []);
+
+    const handleTabPointerDown = useCallback(
+      (event: ReactPointerEvent<HTMLButtonElement>, viewId: string) => {
+        if (event.button !== 0 || readOnly) return;
+        if (dragCleanupRef.current) {
+          dragCleanupRef.current();
+          dragCleanupRef.current = null;
+        }
+
+        const startX = event.clientX;
+        let dragging = false;
+        let currentTarget: { viewId: string; side: 'before' | 'after' } | null = null;
+
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+          document.body.style.removeProperty('user-select');
+          document.body.style.removeProperty('cursor');
+          dragCleanupRef.current = null;
+        };
+
+        const onCancel = () => {
+          cleanup();
+          setDragViewId(null);
+          setDropTarget(null);
+        };
+
+        const onMove = (moveEvent: PointerEvent) => {
+          const dx = moveEvent.clientX - startX;
+
+          if (!dragging) {
+            if (Math.abs(dx) < 6) return;
+            dragging = true;
+            suppressClickRef.current = true;
+            setDragViewId(viewId);
+            document.body.style.userSelect = 'none';
+            document.body.style.cursor = 'grabbing';
+            window.getSelection()?.removeAllRanges();
+          }
+
+          moveEvent.preventDefault();
+          let target: { viewId: string; side: 'before' | 'after' } | null = null;
+
+          for (const id of viewIds) {
+            const el = document.getElementById(`view-tab-${id}`);
+
+            if (!el) continue;
+            const rect = el.getBoundingClientRect();
+
+            if (moveEvent.clientX < rect.left + rect.width / 2) {
+              target = { viewId: id, side: 'before' };
+              break;
+            }
+            target = { viewId: id, side: 'after' };
+          }
+
+          if (target?.viewId === viewId) {
+            target = null;
+          }
+          currentTarget = target;
+          setDropTarget(target);
+        };
+
+        const onUp = () => {
+          cleanup();
+          if (dragging && currentTarget) {
+            const fromIndex = viewIds.indexOf(viewId);
+            let insertIndex = viewIds.indexOf(currentTarget.viewId) + (currentTarget.side === 'after' ? 1 : 0);
+
+            if (fromIndex !== -1 && insertIndex !== -1) {
+              if (fromIndex < insertIndex) insertIndex -= 1;
+              if (insertIndex !== fromIndex) {
+                const next = [...viewIds];
+
+                next.splice(fromIndex, 1);
+                next.splice(insertIndex, 0, viewId);
+                reorderViews(next);
+              }
+            }
+          }
+          setDragViewId(null);
+          setDropTarget(null);
+          if (dragging) {
+            window.setTimeout(() => {
+              suppressClickRef.current = false;
+            }, 80);
+          }
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancel);
+        dragCleanupRef.current = cleanup;
+      },
+      [readOnly, reorderViews, viewIds]
+    );
 
     const focusViewTab = useCallback(
       (viewId: string) => {
@@ -395,13 +509,33 @@ export const DatabaseTabs = forwardRef<HTMLDivElement, DatabaseTabBarProps>(
                           value={viewId}
                           id={`view-tab-${viewId}`}
                           data-testid={`view-tab-${viewId}`}
-                          className={'min-w-[80px] max-w-[200px]'}
+                          data-dragging={dragViewId === viewId ? 'true' : undefined}
+                          className={cn(
+                            'relative min-w-[80px] max-w-[200px] transition-opacity',
+                            dragViewId === viewId && 'opacity-50'
+                          )}
+                          onPointerDownCapture={(event) => handleTabPointerDown(event, viewId)}
+                          onClickCapture={(event) => {
+                            if (suppressClickRef.current) {
+                              event.preventDefault();
+                              event.stopPropagation();
+                            }
+                          }}
                           onContextMenu={(event) => {
                             event.preventDefault();
                             event.stopPropagation();
                             setMenuViewId(viewId);
                           }}
                         >
+                          {dropTarget?.viewId === viewId && (
+                            <span
+                              data-testid={`view-tab-drop-${dropTarget.side}`}
+                              className={cn(
+                                'pointer-events-none absolute bottom-0 top-0 z-10 w-0.5 bg-border-theme-thick',
+                                dropTarget.side === 'before' ? 'left-0' : 'right-0'
+                              )}
+                            />
+                          )}
                           <TabLabel
                             onPointerDown={(e) => {
                               e.preventDefault();

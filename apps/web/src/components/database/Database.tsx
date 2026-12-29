@@ -70,10 +70,11 @@ function Database(props: Database2Props) {
   const [rowIds, setRowIds] = useState<RowId[]>([]);
   const [rowDocMap, setRowDocMap] = useState<Record<RowId, YDoc> | null>(null);
 
+  const databaseId = String(database?.get(YjsDatabaseKey.id) || doc.guid);
   const updateRowMap = useCallback(async () => {
     const newRowMap: Record<RowId, YDoc> = {};
 
-    if (!rowIds || !createRowDoc) return;
+    if (!rowIds || !createRowDoc || !databaseId) return;
 
     const batchSize = 100;
 
@@ -81,7 +82,7 @@ function Database(props: Database2Props) {
       const batch = rowIds.slice(index, index + batchSize).filter(Boolean);
       const docs = await Promise.all(
         batch.map(async (id) => {
-          const rowKey = `${doc.guid}_rows_${id}`;
+          const rowKey = `${databaseId}_rows_${id}`;
           const rowDoc = await createRowDoc(rowKey);
 
           return [id, rowDoc] as const;
@@ -94,7 +95,7 @@ function Database(props: Database2Props) {
     }
 
     setRowDocMap(newRowMap);
-  }, [createRowDoc, doc.guid, rowIds]);
+  }, [createRowDoc, databaseId, doc.guid, rowId, rowIds]);
 
   const debounceUpdateRowMap = useMemo(() => {
     return debounce(updateRowMap, 200);
@@ -123,12 +124,15 @@ function Database(props: Database2Props) {
     const primaryIds = primaryRowOrders?.toJSON() || [];
 
     // Each saved view owns its row order. Load documents for the active view
-    // and keep the primary view's rows available for row pages/modals.
+    // and keep the primary view's rows available for row pages/modals. Also
+    // include an explicitly opened row id so quick-create buttons and deep
+    // links can render the row before its order update reaches the server.
     activeIds.forEach(({ id }: { id: string }) => ids.add(id));
     primaryIds.forEach(({ id }: { id: string }) => ids.add(id));
+    if (rowId) ids.add(rowId);
 
     setRowIds(Array.from(ids));
-  }, [activeRowOrders, primaryRowOrders]);
+  }, [activeRowOrders, primaryRowOrders, rowId]);
 
   useEffect(() => {
     void handleUpdateRowDocMap();

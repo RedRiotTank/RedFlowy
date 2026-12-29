@@ -8,7 +8,10 @@ import * as Y from 'yjs';
 import { YjsEditor } from '@/application/slate-yjs';
 import { CustomEditor } from '@/application/slate-yjs/command';
 import { initialDatabaseRow } from '@/application/database-yjs/row';
-import { FieldType } from '@/application/database-yjs/database.type';
+import { FieldType, RowMetaKey } from '@/application/database-yjs/database.type';
+import { generateRowMeta, getMetaJSON } from '@/application/database-yjs/row_meta';
+import { cloneYValue } from '@/application/database-yjs/viewClone';
+import { getRowDocumentId } from '@/components/database/calendar/documentPreview';
 import {
   ButtonAction,
   ButtonBlockData,
@@ -168,39 +171,93 @@ async function createPageInDatabase(
 
   if (!views || views.size === 0) throw new Error('Database has no views.');
 
-  const databaseId = database.get(YjsDatabaseKey.id);
+  const databaseId = String(database.get(YjsDatabaseKey.id) || databaseDoc.guid);
   const targetViewId = views.has(databaseViewId) ? databaseViewId : views.keys().next().value!;
   const rowId = uuidv4();
-  const rowDoc = await context.createRowDoc(`${databaseDoc.guid}_rows_${rowId}`);
+  const templateRowId = action.templateRowId || '';
+  const templateDocumentId = templateRowId ? getRowDocumentId(templateRowId) : '';
+  const templateRowDoc = templateRowId
+    ? await context.createRowDoc(`${databaseId}_rows_${templateRowId}`).catch(() => null)
+    : null;
+  const rowDoc = await context.createRowDoc(`${databaseId}_rows_${rowId}`);
+  const primaryFieldId = getPrimaryFieldId(database);
+
+  const setCellValue = (cells: Y.Map<unknown>, fieldId: string, value: string) => {
+    const field = database.get(YjsDatabaseKey.fields)?.get(fieldId);
+    const fieldType = Number(field?.get(YjsDatabaseKey.type)) as FieldType;
+    const existing = cells.get(fieldId) as Y.Map<unknown> | undefined;
+    const now = String(Math.floor(Date.now() / 1000));
+
+    if (existing) {
+      existing.set(YjsDatabaseKey.data, value);
+      existing.set(YjsDatabaseKey.field_type, fieldType);
+      existing.set(YjsDatabaseKey.last_modified, now);
+      return;
+    }
+
+    const cell = new Y.Map<unknown>();
+
+    cell.set(YjsDatabaseKey.created_at, now);
+    cell.set(YjsDatabaseKey.last_modified, now);
+    cell.set(YjsDatabaseKey.field_type, fieldType);
+    cell.set(YjsDatabaseKey.data, value);
+    cells.set(fieldId, cell);
+  };
 
   rowDoc.transact(() => {
     initialDatabaseRow(rowId, databaseId, rowDoc);
     const rowSharedRoot = rowDoc.getMap(YjsEditorKey.data_section) as YSharedRoot;
     const row = rowSharedRoot.get(YjsEditorKey.database_row);
-    const cells = row?.get(YjsDatabaseKey.cells);
+    const cells = row?.get(YjsDatabaseKey.cells) as Y.Map<unknown> | undefined;
+    const rowMeta = rowSharedRoot.get(YjsEditorKey.meta);
 
     if (!row || !cells) return;
 
-    const values: Record<string, string> = { ...(action.properties || {}) };
-    const primaryFieldId = getPrimaryFieldId(database);
+    if (templateRowDoc) {
+      const templateRoot = templateRowDoc.getMap(YjsEditorKey.data_section) as YSharedRoot;
+      const templateRow = templateRoot.get(YjsEditorKey.database_row);
+      const templateCells = templateRow?.get(YjsDatabaseKey.cells) as Y.Map<Y.Map<unknown>> | undefined;
+      const templateMeta = templateRoot.get(YjsEditorKey.meta);
 
-    if (primaryFieldId && !values[primaryFieldId]) {
-      values[primaryFieldId] = action.title || '';
+      templateCells?.forEach((cell, fieldId) => {
+        const copied = new Y.Map<unknown>();
+
+        cell.forEach((value, key) => {
+          copied.set(key, cloneYValue(value));
+        });
+        cells.set(fieldId, copied);
+      });
+
+      if (templateMeta && rowMeta) {
+        const meta = getMetaJSON(templateRowId, templateMeta);
+        const newMeta = generateRowMeta(rowId, {
+          [RowMetaKey.IconId]: meta.icon || null,
+          [RowMetaKey.CoverId]: meta.cover ? JSON.stringify(meta.cover) : null,
+        });
+
+        Object.keys(newMeta).forEach((key) => {
+          const value = newMeta[key];
+
+          if (value !== undefined) rowMeta.set(key, value);
+        });
+      }
+    }
+
+    if (templateDocumentId && rowMeta) {
+      rowMeta.set('row_template_document_id', templateDocumentId);
+    }
+
+    const values: Record<string, string> = { ...(action.properties || {}) };
+
+    if (primaryFieldId && action.title && !values[primaryFieldId]) {
+      values[primaryFieldId] = action.title;
     }
 
     Object.entries(values).forEach(([key, value]) => {
       const fieldId = resolveFieldId(database, key);
 
       if (!fieldId) return;
-      const field = database.get(YjsDatabaseKey.fields)?.get(fieldId);
-      const fieldType = Number(field?.get(YjsDatabaseKey.type)) as FieldType;
-      const cell = new Y.Map<unknown>();
-
-      cell.set(YjsDatabaseKey.created_at, String(Math.floor(Date.now() / 1000)));
-      cell.set(YjsDatabaseKey.last_modified, String(Math.floor(Date.now() / 1000)));
-      cell.set(YjsDatabaseKey.field_type, fieldType);
-      cell.set(YjsDatabaseKey.data, value);
-      cells.set(fieldId, cell);
+      setCellValue(cells, fieldId, value);
     });
   });
 
@@ -216,6 +273,92 @@ async function createPageInDatabase(
   });
 
   return { viewId: targetViewId, rowId };
+}
+
+function ButtonTemplateRowSelect({
+  databaseViewId,
+  value,
+  onChange,
+}: {
+  databaseViewId?: string;
+  value?: string;
+  onChange: (value: string | undefined) => void;
+}) {
+  const context = useEditorContext();
+  const [rows, setRows] = useState<{ id: string; title: string }[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!databaseViewId || !context.loadView || !context.createRowDoc) {
+      setRows([]);
+      return;
+    }
+
+    void (async () => {
+      try {
+        const doc = await context.loadView!(databaseViewId);
+
+        if (!doc || cancelled) return;
+        const database = doc.getMap(YjsEditorKey.data_section).get(YjsEditorKey.database) as YDatabase;
+
+        if (!database) return;
+        const databaseId = String(database.get(YjsDatabaseKey.id) || doc.guid);
+        const primaryFieldId = getPrimaryFieldId(database);
+        const views = database.get(YjsDatabaseKey.views);
+        const view = views?.get(databaseViewId) || views?.values().next().value;
+
+        if (!view || !primaryFieldId) return;
+        const rowIds = (view.get(YjsDatabaseKey.row_orders)?.toArray?.() || []).map(
+          (item: { id: string }) => item.id
+        );
+        const nextRows: { id: string; title: string }[] = [];
+
+        for (const rowId of rowIds) {
+          if (cancelled) break;
+          try {
+            const rowDoc = await context.createRowDoc!(`${databaseId}_rows_${rowId}`);
+            const root = rowDoc.getMap(YjsEditorKey.data_section) as YSharedRoot;
+            const row = root.get(YjsEditorKey.database_row);
+            const cell = row?.get(YjsDatabaseKey.cells)?.get(primaryFieldId);
+            const title = cell?.get(YjsDatabaseKey.data);
+
+            nextRows.push({ id: rowId, title: String(title || 'Untitled') });
+          } catch (e) {
+            // ignore unreadable row previews
+          }
+        }
+
+        if (!cancelled) setRows(nextRows);
+      } catch (e) {
+        if (!cancelled) setRows([]);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [context, databaseViewId]);
+
+  if (!databaseViewId) return null;
+
+  return (
+    <div className='flex flex-wrap items-center gap-1.5'>
+      <span className='text-text-secondary'>Template</span>
+      <select
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value || undefined)}
+        className='h-7 max-w-[220px] rounded-300 border border-border-primary bg-background-primary px-1.5 text-xs text-text-primary outline-none'
+      >
+        <option value=''>Blank page</option>
+        {rows.map((row) => (
+          <option key={row.id} value={row.id}>
+            {row.title}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 function ButtonBlockComponent(
@@ -579,7 +722,7 @@ function ButtonBlockComponent(
                             </select>
                             <span className='text-text-secondary'>as</span>
                             <span className='rounded-300 border border-border-primary bg-background-primary px-1.5 py-1 text-xs'>
-                              Empty
+                              {action.templateRowId ? 'Template' : 'Empty'}
                             </span>
                           </div>
                         )}
@@ -621,6 +764,23 @@ function ButtonBlockComponent(
                         <CloseIcon className='h-4 w-4' />
                       </button>
                     </div>
+
+                    {action.type === 'create_page' && (
+                      <div className='border-t border-border-primary pt-2 text-xs text-text-secondary'>
+                        <ButtonTemplateRowSelect
+                          databaseViewId={
+                            action.databaseViewId ||
+                            databaseOptions.find(
+                              (option) =>
+                                option.label.trim().toLowerCase() ===
+                                action.databaseName?.trim().toLowerCase()
+                            )?.viewId
+                          }
+                          value={action.templateRowId}
+                          onChange={(value) => updateAction(action.id, { templateRowId: value })}
+                        />
+                      </div>
+                    )}
 
                     {(action.type === 'create_page' || action.type === 'open_page') && (
                       <div className='flex flex-wrap items-center gap-1.5 border-t border-border-primary pt-2 text-xs text-text-secondary'>

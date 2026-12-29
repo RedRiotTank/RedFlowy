@@ -1,7 +1,12 @@
 import { Suspense } from 'react';
 
 import { AppendBreadcrumb } from '@/application/types';
-import { DatabaseRowProperties, DatabaseRowSubDocument } from '@/components/database/components/database-row';
+import {
+  DatabaseRowDiscussions,
+  DatabaseRowProperties,
+  DatabaseRowRelations,
+  DatabaseRowSubDocument,
+} from '@/components/database/components/database-row';
 import DatabaseRowHeader from '@/components/database/components/header/DatabaseRowHeader';
 import EditorSkeleton from '@/components/_shared/skeleton/EditorSkeleton';
 import TableSkeleton from '@/components/_shared/skeleton/TableSkeleton';
@@ -19,6 +24,8 @@ export function DatabaseRow({ appendBreadcrumb, rowId }: { rowId: string; append
           <Suspense fallback={<TableSkeleton columns={2} rows={4} />}>
             <DatabaseRowProperties rowId={rowId} />
           </Suspense>
+          <DatabaseRowRelations rowId={rowId} />
+          <DatabaseRowDiscussions rowId={rowId} />
           <div className='px-24 max-sm:px-6'>
             <Separator />
           </div>

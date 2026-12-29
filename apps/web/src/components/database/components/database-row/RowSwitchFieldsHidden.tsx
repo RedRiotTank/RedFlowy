@@ -27,10 +27,10 @@ function RowSwitchFieldsHidden({
     >
       <DownIcon className={cn('h-5 w-5 text-text-secondary', 'transform', !isFilterHidden && 'rotate-180')} />
       {isFilterHidden
-        ? t('grid.rowPage.showHiddenFields', {
+        ? t('grid.rowPage.showMoreProperties', {
             count: hideCount,
           })
-        : t('grid.rowPage.hideHiddenFields', {
+        : t('grid.rowPage.hideMoreProperties', {
             count: hideCount,
           })}
     </div>

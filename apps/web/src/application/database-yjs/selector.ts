@@ -26,6 +26,7 @@ import { filterBy, parseFilter } from '@/application/database-yjs/filter';
 import { groupByField } from '@/application/database-yjs/group';
 import { getMetaJSON } from '@/application/database-yjs/row_meta';
 import { sortBy } from '@/application/database-yjs/sort';
+import { parseViewOrders } from '@/application/database-yjs/viewOrders';
 import {
   DatabaseViewLayout,
   FieldId,
@@ -88,7 +89,7 @@ export function useDatabaseViewsSelector(_iidIndex: string, visibleViewIds?: str
         }
       >;
 
-      const viewsSorted =
+      const baseOrder =
         visibleViewIds ??
         Object.entries(viewsObj)
           .sort((a, b) => {
@@ -98,8 +99,12 @@ export function useDatabaseViewsSelector(_iidIndex: string, visibleViewIds?: str
             return Date.parse(viewB.created_at) - Date.parse(viewA.created_at);
           })
           .map(([key]) => key);
-
-      const allowed = viewsSorted.filter((id) => {
+      const storedOrder = parseViewOrders(database?.get(YjsDatabaseKey.view_orders));
+      const ordered = [
+        ...storedOrder.filter((id) => baseOrder.includes(id)),
+        ...baseOrder.filter((id) => !storedOrder.includes(id)),
+      ];
+      const allowed = ordered.filter((id) => {
         return !visibleViewIds || visibleViewIds.includes(id);
       });
       const visible = allowed.filter((id) => {
@@ -113,11 +118,13 @@ export function useDatabaseViewsSelector(_iidIndex: string, visibleViewIds?: str
 
     observerEvent();
     views.observeDeep(observerEvent);
+    database?.observe(observerEvent);
 
     return () => {
       views.unobserveDeep(observerEvent);
+      database?.unobserve(observerEvent);
     };
-  }, [views, visibleViewIds]);
+  }, [database, views, visibleViewIds]);
 
   return {
     childViews,

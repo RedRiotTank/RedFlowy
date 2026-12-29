@@ -1432,7 +1432,18 @@
         "list": "List",
         "gallery": "Gallery"
       },
-      "numberOfVisibleFields": "{} shown"
+      "numberOfVisibleFields": "{} shown",
+      "rowLayout": {
+        "menu": "Row layout",
+        "title": "Row layout settings",
+        "propertiesHint": "Choose how each property appears in database record pages for this view.",
+        "propertyAlways": "Always visible",
+        "propertyHideWhenEmpty": "Hide when empty",
+        "propertyCollapsed": "Collapsed by default",
+        "sectionExpanded": "Expanded",
+        "sectionMinimized": "Minimized",
+        "sectionHidden": "Hidden"
+      }
     },
     "filter": {
       "empty": "No active filters",
@@ -1584,7 +1595,22 @@
       "hideHiddenFields_many": "Hide {{count}} hidden fields",
       "hideHiddenFields_other": "Hide {{count}} hidden fields",
       "openAsFullPage": "Open as full page",
-      "moreRowActions": "More row actions"
+      "moreRowActions": "More row actions",
+      "properties": "Properties",
+      "relations": "Relations",
+      "discussions": "Discussions",
+      "noRelations": "No relations yet",
+      "addRelation": "Add relation",
+      "showMoreProperties_one": "Show {{count}} more property",
+      "showMoreProperties_other": "Show {{count}} more properties",
+      "hideMoreProperties_one": "Hide {{count}} property",
+      "hideMoreProperties_other": "Hide {{count}} properties",
+      "sectionCollapse": "Collapse",
+      "sectionExpand": "Expand",
+      "addDiscussion": "Write a comment...",
+      "postDiscussion": "Post",
+      "noDiscussions": "No discussions yet.",
+      "replyDiscussion": "Reply"
     },
     "sort": {
       "ascending": "Ascending",

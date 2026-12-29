@@ -1,6 +1,7 @@
 import { useDatabaseViewLayout } from '@/application/database-yjs';
 import { DatabaseViewLayout } from '@/application/types';
 import Layout from '@/components/database/components/settings/Layout';
+import RowLayoutSettingsDialog from '@/components/database/components/settings/RowLayoutSettingsDialog';
 import Properties from '@/components/database/components/settings/Properties';
 import CalendarSettings from '@/components/database/components/settings/CalendarSettings';
 import NewPropertyDialog from '@/components/database/components/settings/NewPropertyDialog';
@@ -9,8 +10,10 @@ import DeletePropertyConfirm from '@/components/database/components/property/Del
 import {
   DropdownMenu,
   DropdownMenuContent, DropdownMenuTrigger, DropdownMenuGroup,
+  DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 function GridSettings ({
   children,
@@ -18,7 +21,9 @@ function GridSettings ({
   children: React.ReactNode;
 }) {
 
+  const { t } = useTranslation();
   const [newPropertyOpen, setNewPropertyOpen] = useState(false);
+  const [rowLayoutOpen, setRowLayoutOpen] = useState(false);
   const [deleteFieldId, setDeleteFieldId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const rawLayout = useDatabaseViewLayout();
@@ -45,6 +50,9 @@ function GridSettings ({
               <CalendarSettings onManageTemplates={() => setTemplatesOpen(true)} />
             )}
             <Layout currentLayout={layout} />
+            <DropdownMenuItem data-testid='row-layout-settings-menu-item' onSelect={() => setRowLayoutOpen(true)}>
+              {t('grid.settings.rowLayout.menu')}
+            </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -61,6 +69,7 @@ function GridSettings ({
         open={templatesOpen}
         onClose={() => setTemplatesOpen(false)}
       />
+      <RowLayoutSettingsDialog open={rowLayoutOpen} onClose={() => setRowLayoutOpen(false)} />
     </>
   );
 }

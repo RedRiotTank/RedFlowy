@@ -166,6 +166,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const createdRowKeys = useRef<string[]>([]);
+  const syncedRowKeys = useRef<Set<string>>(new Set());
   const [requestAccessOpened, setRequestAccessOpened] = useState(false);
   const [rendered, setRendered] = useState(false);
   const service = useService()!;
@@ -236,6 +237,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     createdRowKeys.current = [];
     if (!rowKeys.length) return;
     rowKeys.forEach((rowKey) => {
+      if (syncedRowKeys.current.has(rowKey)) return;
       try {
         service?.deleteRowDoc(rowKey);
       } catch (e) {
@@ -496,6 +498,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
             if (origin === 'remote' || rowDoc.__redflowyRowSyncRegistered) return;
 
             rowDoc.__redflowyRowSyncRegistered = true;
+            syncedRowKeys.current.add(rowKey);
             rowDoc.off('update', onLocalUpdate);
             const syncContext = registerSyncContext({
               doc: rowDoc,

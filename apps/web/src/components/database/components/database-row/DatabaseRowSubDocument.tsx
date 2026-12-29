@@ -16,12 +16,16 @@ import { useUpdateRowMetaDispatch } from '@/application/database-yjs/dispatch';
 import { YDatabaseCell, YDatabaseField, YDatabaseRow, YDoc, YjsDatabaseKey, YjsEditorKey } from '@/application/types';
 import { Editor } from '@/components/editor';
 import { EditorSkeleton } from '@/components/_shared/skeleton/EditorSkeleton';
-import { ROW_DOCUMENT_READY_EVENT } from '@/components/database/calendar/documentPreview';
+import {
+  copyDocumentContent,
+  ROW_DOCUMENT_READY_EVENT,
+} from '@/components/database/calendar/documentPreview';
 
 export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
   const meta = useRowMetaSelector(rowId);
   const readOnly = useReadOnly();
   const documentId = meta?.documentId;
+  const templateDocumentId = meta?.templateDocumentId;
   const context = useDatabaseContext();
   const database = useDatabase();
   const row = useRowData(rowId) as YDatabaseRow | undefined;
@@ -93,6 +97,19 @@ export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
 
         const doc = await loadView?.(documentId, true, true);
 
+        if (doc && templateDocumentId && templateDocumentId !== documentId) {
+          try {
+            const templateDoc = await loadView?.(templateDocumentId, true);
+
+            if (templateDoc) {
+              copyDocumentContent(templateDoc, doc);
+            }
+            // eslint-disable-next-line
+          } catch (templateError: any) {
+            console.error('Failed to copy row template document', templateError);
+          }
+        }
+
         if (doc) {
           setDoc(doc);
           window.dispatchEvent(
@@ -108,7 +125,7 @@ export const DatabaseRowSubDocument = memo(({ rowId }: { rowId: string }) => {
         setLoading(false);
       }
     },
-    [createOrphanedView, loadView]
+    [createOrphanedView, documentId, loadView, rowId, templateDocumentId]
   );
   const document = doc?.getMap(YjsEditorKey.data_section)?.get(YjsEditorKey.document);
 

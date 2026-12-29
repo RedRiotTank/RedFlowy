@@ -88,6 +88,7 @@ export interface ButtonAction {
   url?: string;
   title?: string;
   properties?: Record<string, string>;
+  templateRowId?: string;
   openMode?: ButtonOpenMode;
 }
 
@@ -334,6 +335,7 @@ export enum YjsFolderKey {
 
 export enum YjsDatabaseKey {
   views = 'views',
+  view_orders = 'view_orders',
   id = 'id',
   metas = 'metas',
   fields = 'fields',
@@ -540,6 +542,8 @@ export interface YDatabase extends Y.Map<unknown> {
   get(key: YjsDatabaseKey.fields): YDatabaseFields;
 
   get(key: YjsDatabaseKey.id): string;
+
+  get(key: YjsDatabaseKey.view_orders): string | undefined;
 }
 
 export interface YDatabaseViews extends Y.Map<YDatabaseView> {

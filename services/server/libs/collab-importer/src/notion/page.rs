@@ -471,7 +471,10 @@ impl NotionPage {
         // extract link from insert delta and replace with real image link
         if let Some(delta_link) = extract_delta_link(&v) {
           debug_assert!(attrs.is_none(), "attrs should be None for image link");
-          let full_image_url = parent_path.join(delta_link.link);
+          let decoded_link = percent_decode_str(&delta_link.link)
+            .decode_utf8_lossy()
+            .to_string();
+          let full_image_url = parent_path.join(decoded_link);
           let pos = resources.iter().position(|r| r == &full_image_url);
           if let Some(pos) = pos {
             if let Some(url) = file_url_builder(&self.view_id, full_image_url).await {

@@ -112,6 +112,7 @@ export interface RowMeta {
   isEmptyDocument: boolean;
   calendarTemplatePageId?: string;
   calendarEntry?: boolean;
+  templateDocumentId?: string;
 }
 
 export enum AITranslateLanguage {

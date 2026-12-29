@@ -1,21 +1,26 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useDatabaseViewLayout } from '@/application/database-yjs';
 import { DatabaseViewLayout } from '@/application/types';
 import DeletePropertyConfirm from '@/components/database/components/property/DeletePropertyConfirm';
 import BoardSettingGroup from '@/components/database/components/settings/BoardSettingGroup';
 import Layout from '@/components/database/components/settings/Layout';
+import RowLayoutSettingsDialog from '@/components/database/components/settings/RowLayoutSettingsDialog';
 import NewPropertyDialog from '@/components/database/components/settings/NewPropertyDialog';
 import Properties from '@/components/database/components/settings/Properties';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
 function ListSettings({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
   const [newPropertyOpen, setNewPropertyOpen] = useState(false);
+  const [rowLayoutOpen, setRowLayoutOpen] = useState(false);
   const [deleteFieldId, setDeleteFieldId] = useState<string | null>(null);
   const rawLayout = useDatabaseViewLayout();
   const layout = rawLayout === null ? DatabaseViewLayout.List : rawLayout;
@@ -38,6 +43,9 @@ function ListSettings({ children }: { children: React.ReactNode }) {
               onRequestDelete={(fieldId) => setDeleteFieldId(fieldId)}
             />
             <Layout currentLayout={layout} />
+            <DropdownMenuItem data-testid='row-layout-settings-menu-item' onSelect={() => setRowLayoutOpen(true)}>
+              {t('grid.settings.rowLayout.menu')}
+            </DropdownMenuItem>
             <BoardSettingGroup allowNone />
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -48,6 +56,7 @@ function ListSettings({ children }: { children: React.ReactNode }) {
         fieldId={deleteFieldId || ''}
         onClose={() => setDeleteFieldId(null)}
       />
+      <RowLayoutSettingsDialog open={rowLayoutOpen} onClose={() => setRowLayoutOpen(false)} />
     </>
   );
 }
