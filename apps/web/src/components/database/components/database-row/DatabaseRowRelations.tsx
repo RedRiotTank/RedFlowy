@@ -1,30 +1,29 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as Y from 'yjs';
 import { useTranslation } from 'react-i18next';
 
 import {
   FieldType,
   useCellSelector,
-  useDatabaseContext,
   useDatabaseView,
+  useFieldSelector,
   usePropertiesSelector,
   useReadOnly,
   useRowLayoutSettings,
-  useFieldSelector,
 } from '@/application/database-yjs';
+import type { RowSectionDisplayMode } from '@/application/database-yjs';
 import { RelationCell, RelationCellData } from '@/application/database-yjs/cell.type';
-import { DatabaseViewLayout, YjsDatabaseKey } from '@/application/types';
 import { useUpdateCellDispatch } from '@/application/database-yjs/dispatch';
+import { DatabaseViewLayout, YjsDatabaseKey } from '@/application/types';
 import NoDatabaseSelectedContent from '@/components/database/components/cell/relation/NoDatabaseSelectedContent';
 import RelationCellMenuContent from '@/components/database/components/cell/relation/RelationCellMenuContent';
 import RelationItems from '@/components/database/components/cell/relation/RelationItems';
+import { FieldTypeIcon } from '@/components/database/components/field/FieldTypeIcon';
 import { useRelationData } from '@/components/database/components/property/relation/useRelationData';
-import RowSection from '@/components/database/components/database-row/RowSection';
-import { ReactComponent as PlusIcon } from '@/assets/icons/plus.svg';
-import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 
-function RelationFieldRow({ rowId, fieldId }: { rowId: string; fieldId: string }) {
+function RelationFieldChip({ rowId, fieldId }: { rowId: string; fieldId: string }) {
   const { t } = useTranslation();
   const readOnly = useReadOnly();
   const [open, setOpen] = useState(false);
@@ -62,100 +61,126 @@ function RelationFieldRow({ rowId, fieldId }: { rowId: string; fieldId: string }
 
       if (data) nextData.push(data.toArray().filter((id) => id !== nextId));
       updateCell(nextData);
-      if (open) setOpen(false);
     },
-    [data, open, updateCell]
+    [data, updateCell]
   );
 
   const fieldName = String(field?.get(YjsDatabaseKey.name) || '');
+  const fieldIcon = String(field?.get(YjsDatabaseKey.icon) || '').trim();
 
   return (
-    <div data-testid={`row-relation-${fieldId}`} className='flex flex-col gap-1'>
-      <span className='text-xs font-medium text-text-secondary'>{fieldName}</span>
-      <div className='flex flex-wrap items-center gap-1.5'>
-        {cell ? (
-          <RelationItems cell={cell} fieldId={fieldId} wrap />
-        ) : (
-          <span className='text-sm text-text-tertiary'>{t('grid.rowPage.noRelations')}</span>
-        )}
-        {!readOnly && (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                data-testid={`row-add-relation-${fieldId}`}
-                className='h-7 gap-1 px-2 text-xs'
-              >
-                <PlusIcon className='h-3.5 w-3.5' />
-                {t('grid.rowPage.addRelationNamed', { name: fieldName })}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              align='start'
-              side='bottom'
-              onOpenAutoFocus={(e) => e.preventDefault()}
-              onCloseAutoFocus={(e) => e.preventDefault()}
-              className='max-w-[320px] overflow-hidden p-0'
+    <>
+      {cell && (
+        <div
+          data-testid={`row-relation-${fieldId}`}
+          className='inline-flex min-h-7 max-w-[260px] items-center gap-1.5 rounded-300 bg-fill-content px-2 text-sm text-text-primary'
+        >
+          <RelationItems cell={cell} fieldId={fieldId} wrap={false} />
+        </div>
+      )}
+      {!readOnly && (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type='button'
+              data-testid={`row-add-relation-${fieldId}`}
+              className='inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-300 px-2 text-sm text-text-secondary transition-colors hover:bg-fill-content-hover hover:text-text-primary'
             >
-              {!relatedDatabaseId ? (
-                <NoDatabaseSelectedContent
-                  loading={loading}
-                  views={views}
-                  onSelect={(view) => {
-                    setSelectedView(view);
-                    const databaseId = Object.entries(relations || {}).find(
-                      ([, viewId]) => viewId === view.view_id
-                    )?.[0];
+              <span className='flex h-4 w-4 shrink-0 items-center justify-center text-icon-secondary'>
+                {fieldIcon ? (
+                  <span className='text-sm leading-none'>{fieldIcon}</span>
+                ) : (
+                  <FieldTypeIcon type={FieldType.Relation} className='h-4 w-4' />
+                )}
+              </span>
+              <span className='truncate'>{t('grid.rowPage.addRelationNamed', { name: fieldName })}</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align='start'
+            side='bottom'
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            className='max-w-[320px] overflow-hidden p-0'
+          >
+            {!relatedDatabaseId ? (
+              <NoDatabaseSelectedContent
+                loading={loading}
+                views={views}
+                onSelect={(view) => {
+                  setSelectedView(view);
+                  const databaseId = Object.entries(relations || {}).find(
+                    ([, viewId]) => viewId === view.view_id
+                  )?.[0];
 
-                    if (databaseId) onUpdateDatabaseId(databaseId);
-                  }}
-                />
-              ) : (
-                <RelationCellMenuContent
-                  relationRowIds={relationRowIds}
-                  selectedView={selectedView}
-                  relatedDatabaseId={relatedDatabaseId}
-                  loading={loading}
-                  onAddRelationRowId={onAddRelationRowId}
-                  onRemoveRelationRowId={onRemoveRelationRowId}
-                  onClose={() => setOpen(false)}
-                />
-              )}
-            </PopoverContent>
-          </Popover>
-        )}
-      </div>
-    </div>
+                  if (databaseId) onUpdateDatabaseId(databaseId);
+                }}
+              />
+            ) : (
+              <RelationCellMenuContent
+                relationRowIds={relationRowIds}
+                selectedView={selectedView}
+                relatedDatabaseId={relatedDatabaseId}
+                loading={loading}
+                onAddRelationRowId={onAddRelationRowId}
+                onRemoveRelationRowId={onRemoveRelationRowId}
+                onClose={() => setOpen(false)}
+              />
+            )}
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
   );
 }
 
-export function DatabaseRowRelations({ rowId }: { rowId: string; }) {
+export function DatabaseRowRelations({ rowId }: { rowId: string }) {
   const { t } = useTranslation();
   const layout = useRowLayoutSettings();
   const view = useDatabaseView();
+  const readOnly = useReadOnly();
   const { properties } = usePropertiesSelector(false);
   const isCalendarView = Number(view?.get(YjsDatabaseKey.layout)) === DatabaseViewLayout.Calendar;
   const relationFields = useMemo(
     () => properties.filter((property) => property.type === FieldType.Relation),
     [properties]
   );
-  const containerRef = useRef<HTMLDivElement>(null);
+  const mode: RowSectionDisplayMode = layout.relations || 'expanded';
+  const [expanded, setExpanded] = useState(mode !== 'minimized');
 
-  if (relationFields.length === 0 || isCalendarView) return null;
+  useEffect(() => {
+    setExpanded(mode !== 'minimized');
+  }, [mode]);
+
+  if (relationFields.length === 0 || isCalendarView || mode === 'hidden') return null;
 
   return (
-    <div ref={containerRef} className='w-full'>
-      <RowSection
-        title={t('grid.rowPage.relations')}
-        mode={layout.relations || 'expanded'}
-        testId='row-relations-section'
-      >
-        {relationFields.map((property) => (
-          <RelationFieldRow key={property.id} rowId={rowId} fieldId={property.id} />
-        ))}
-      </RowSection>
+    <div
+      data-testid='row-relations-section'
+      className={cn(
+        'flex w-full flex-col gap-1.5 py-1',
+        readOnly ? 'px-24 max-sm:px-6' : 'px-[70px] max-sm:px-2'
+      )}
+    >
+      <div className='flex items-center gap-2'>
+        <span className='text-xs font-medium text-text-secondary'>{t('grid.rowPage.relations')}</span>
+        {mode === 'minimized' && (
+          <button
+            type='button'
+            onClick={() => setExpanded((prev) => !prev)}
+            className='text-xs text-text-tertiary transition-colors hover:text-text-primary'
+          >
+            {t('grid.rowPage.sectionExpand')}
+          </button>
+        )}
+      </div>
+      {expanded && (
+        <div className='flex flex-wrap items-center gap-1'>
+          {relationFields.map((property) => (
+            <RelationFieldChip key={property.id} rowId={rowId} fieldId={property.id} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
