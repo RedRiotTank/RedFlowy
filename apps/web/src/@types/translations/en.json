@@ -2852,11 +2852,12 @@
     "notionPreview": "Preview",
     "notionImportAction": "Import workspace",
     "notionPreviewSummary": "{{pages}} pages, {{databases}} databases, {{views}} saved views",
-    "notionPreviewHint": "Nothing is uploaded yet. Preview checks access and counts what will be imported.",
+    "notionPreviewHint": "Nothing is uploaded yet. Preview checks access and counts what will be imported; large workspaces may take up to a minute.",
     "notionImporting": "Reading Notion workspace and preparing import…",
     "notionImportStarted": "Import started. Your new workspace will appear in the sidebar shortly.",
     "notionCredentialsRequired": "Enter your Notion integration token and a start page.",
-    "notionZipTab": "Notion export (.zip)"
+    "notionZipTab": "Notion export (.zip)",
+    "notionPreviewing": "Checking workspace…"
   },
   "globalComment": {
     "comments": "Comments",

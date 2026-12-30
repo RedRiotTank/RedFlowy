@@ -34,7 +34,7 @@ use collab::core::collab::default_client_id;
 use collab::preclude::{Any, Map, MapExt, MapRef};
 use fancy_regex::Regex;
 use collab_database::database_trait::NoPersistenceDatabaseCollabService;
-use collab_database::rows::RowId;
+use collab_database::rows::{RowId, new_cell_builder};
 use collab_database::template::builder::FileUrlBuilder;
 use collab_document::document_data::default_document_data;
 use percent_encoding::percent_decode_str;
@@ -599,7 +599,7 @@ impl NotionPage {
         apply_imported_database_relations(&mut database, &content, file_path.parent(), &self.notion_name);
         apply_imported_view_visibility(&mut database, view_file_path.as_deref());
         if let Some(sidecar_db) = self.sidecar.database_for(self.notion_id.as_deref()) {
-          apply_sidecar_database(&mut database, sidecar_db, &self.view_id);
+          apply_sidecar_database(&mut database, sidecar_db, &self.view_id).await;
         }
         if !self.sidecar.database_for(self.notion_id.as_deref()).is_some_and(|db| !db.views.is_empty()) {
           if let Some(view_id) = database.get_first_database_view_id() {
@@ -1049,19 +1049,44 @@ fn write_view_layout_settings(
   }
 }
 
-fn apply_sidecar_database(database: &mut Database, sidecar_db: &SidecarDatabase, primary_view_id: &str) {
-  if sidecar_db.properties.is_empty() && sidecar_db.views.is_empty() {
+async fn apply_sidecar_database(database: &mut Database, sidecar_db: &SidecarDatabase, primary_view_id: &str) {
+  if sidecar_db.properties.is_empty() && sidecar_db.views.is_empty() && sidecar_db.date_cells.is_empty() {
     return;
   }
   apply_sidecar_properties(database, sidecar_db);
-  if sidecar_db.views.is_empty() {
-    return;
+  let lookup = field_lookup(database);
+  if !sidecar_db.views.is_empty() {
+    database_id_apply_views(database, sidecar_db, primary_view_id, &lookup);
   }
 
-  let lookup = field_lookup(database);
-  database_id_apply_views(database, sidecar_db, primary_view_id, &lookup);
-  if let Some(first_view_id) = database.get_first_database_view_id() {
-    let _ = first_view_id;
+  if !sidecar_db.date_cells.is_empty() {
+    let row_orders = database.get_row_orders_for_view(primary_view_id);
+    for date_cell in &sidecar_db.date_cells {
+      let Some(order) = row_orders.get(date_cell.row_index) else {
+        continue;
+      };
+      let Some(field_id) = lookup.get(&date_cell.field.trim().to_lowercase()).cloned() else {
+        continue;
+      };
+      let row_id = order.id.clone();
+      let start = date_cell.start.clone();
+      let end = date_cell.end.clone();
+      let include_time = date_cell.include_time;
+      database
+        .update_row(row_id, |update| {
+          update.update_cells(|cells| {
+            let mut cell = new_cell_builder(FieldType::DateTime);
+            cell.insert("data".to_string(), Any::String(start.into()));
+            if let Some(end) = end {
+              cell.insert("end_timestamp".to_string(), Any::String(end.into()));
+              cell.insert("is_range".to_string(), Any::Bool(true));
+            }
+            cell.insert("include_time".to_string(), Any::Bool(include_time));
+            cells.insert_cell(&field_id, cell);
+          });
+        })
+        .await;
+    }
   }
 }
 

@@ -1,11 +1,11 @@
 use crate::error::ImporterError;
 use crate::notion::sidecar::{
-  NotionSidecar, SidecarCover, SidecarDatabase, SidecarFilter, SidecarGroup, SidecarGroupColumn,
+  NotionSidecar, SidecarCover, SidecarDatabase, SidecarDateCell, SidecarFilter, SidecarGroup, SidecarGroupColumn,
   SidecarIcon, SidecarOption, SidecarPage, SidecarProperty, SidecarSort, SidecarView,
   SidecarViewField,
 };
 use chrono::{DateTime, NaiveDate, Utc};
-use percent_encoding::percent_decode_str;
+use percent_encoding::{NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -169,17 +169,24 @@ impl NotionClient {
     Ok(results)
   }
 
-  async fn query_data_source(&self, data_source_id: &str) -> Result<Vec<Value>, ImporterError> {
+  async fn query_data_source(
+    &self,
+    data_source_id: &str,
+    filter_properties: &[String],
+  ) -> Result<Vec<Value>, ImporterError> {
     let mut results = vec![];
     let mut cursor: Option<String> = None;
+    let mut query_path = format!("/data_sources/{}/query", data_source_id);
+    for (index, property) in filter_properties.iter().enumerate() {
+      query_path.push_str(if index == 0 { "?filter_properties=" } else { "&filter_properties=" });
+      query_path.push_str(&utf8_percent_encode(property, NON_ALPHANUMERIC).to_string());
+    }
     loop {
       let mut body = json!({ "page_size": 100 });
       if let Some(cursor) = &cursor {
         body["start_cursor"] = json!(cursor);
       }
-      let value = self
-        .post(&format!("/data_sources/{}/query", data_source_id), body)
-        .await?;
+      let value = self.post(&query_path, body).await?;
       if let Some(items) = value.get("results").and_then(Value::as_array) {
         results.extend(items.iter().cloned());
       }
@@ -658,6 +665,7 @@ fn extract_block_children_pages(
 struct NotionDiscovery {
   client: Arc<NotionClient>,
   containers: Vec<DbContainer>,
+  fetch_page_details: bool,
 }
 
 impl NotionDiscovery {
@@ -753,13 +761,15 @@ impl NotionDiscovery {
     if depth > 8 {
       return Ok(node);
     }
-    if let Ok(page) = self.fetch_page(&node.id).await {
+    if (self.fetch_page_details || node.is_root) {
+      if let Ok(page) = self.fetch_page(&node.id).await {
       let title = page_title_from_page(&page);
       if !title.trim().is_empty() && title != "Untitled" {
         node.title = title;
       }
-      node.icon = notion_icon_to_sidecar(page.get("icon"));
-      node.cover = notion_cover_to_sidecar(page.get("cover"));
+        node.icon = notion_icon_to_sidecar(page.get("icon"));
+        node.cover = notion_cover_to_sidecar(page.get("cover"));
+      }
     }
     let blocks = self.collect_tree_blocks(&node.id, 0).await?;
     let (child_stubs, db_refs) = self.extract_refs(&blocks, &node.id, &node.title);
@@ -774,7 +784,7 @@ impl NotionDiscovery {
     Ok(node)
   }
 
-  async fn fetch_db_container(&mut self, block_ref: &DbBlockRef) -> Option<DbContainer> {
+  async fn fetch_db_container(&mut self, block_ref: &DbBlockRef, fetch_view_details: bool) -> Option<DbContainer> {
     let Ok(database) = self
       .client
       .get(&format!("/databases/{}", dashed_id(&block_ref.block_id)))
@@ -816,12 +826,16 @@ impl NotionDiscovery {
     {
       for view_ref in refs {
         if let Some(id) = view_ref.get("id").and_then(Value::as_str) {
-          if let Ok(view) = self
-            .client
-            .get(&format!("/views/{}", dashed_id(&normalize_id(id).unwrap_or_default())))
-            .await
-          {
-            views.push(view);
+          if fetch_view_details {
+            if let Ok(view) = self
+              .client
+              .get(&format!("/views/{}", dashed_id(&normalize_id(id).unwrap_or_default())))
+              .await
+            {
+              views.push(view);
+            }
+          } else {
+            views.push(json!({ "id": id, "type": "unknown", "name": "" }));
           }
         }
       }
@@ -838,7 +852,8 @@ impl NotionDiscovery {
     })
   }
 
-  async fn discover(&mut self, root_id: &str) -> Result<Discovery, ImporterError> {
+  async fn discover(&mut self, root_id: &str, fetch_page_details: bool, fetch_view_details: bool) -> Result<Discovery, ImporterError> {
+    self.fetch_page_details = fetch_page_details;
     let root = PageNode {
       id: root_id.to_string(),
       title: "Untitled".to_string(),
@@ -861,7 +876,7 @@ impl NotionDiscovery {
     let _ = &mut root;
     let mut containers = vec![];
     for db_ref in all_db_refs {
-      if let Some(container) = self.fetch_db_container(&db_ref).await {
+      if let Some(container) = self.fetch_db_container(&db_ref, fetch_view_details).await {
         containers.push(container);
       }
     }
@@ -1656,6 +1671,7 @@ async fn build_databases(
   client: &Arc<NotionClient>,
   discovery: &mut Discovery,
   fetch_rows: bool,
+  fetch_view_details: bool,
 ) -> Result<(Vec<BuiltDatabase>, NotionSidecar, HashMap<String, Value>), ImporterError> {
   let mut sidecar = NotionSidecar {
     version: 1,
@@ -1803,12 +1819,6 @@ async fn build_databases(
       })
       .collect();
 
-    let sidecar_db = SidecarDatabase {
-      properties: sidecar_properties,
-      views: sidecar_views,
-    };
-    sidecar.databases.insert(canonical_id32.clone(), sidecar_db.clone());
-
     // Page meta for the canonical database page (icon/cover from first rowless database object unavailable; use data source icon if present).
     let ds_icon = notion_icon_to_sidecar(data_source.get("icon"));
     let ds_cover = notion_cover_to_sidecar(data_source.get("cover"));
@@ -1823,33 +1833,66 @@ async fn build_databases(
       );
     }
 
+    let filter_properties: Vec<String> = data_source
+      .get("properties")
+      .and_then(Value::as_object)
+      .map(|map| map.keys().cloned().collect())
+      .unwrap_or_default();
     let query_rows = if fetch_rows {
-      client.query_data_source(&ds_id).await.unwrap_or_default()
+      client
+        .query_data_source(&ds_id, &filter_properties)
+        .await
+        .unwrap_or_default()
     } else {
       vec![]
     };
-    let mut rows: Vec<Value> = vec![];
-    for row in query_rows {
-      if row.get("in_trash").and_then(Value::as_bool).unwrap_or(false)
-        || row.get("is_archived").and_then(Value::as_bool).unwrap_or(false)
-      {
-        continue;
-      }
-      // The data source query endpoint returns lightweight page objects with only the title
-      // property; fetch the full page to obtain all property values, icon, cover and timestamps.
-      let full_row = row
-        .get("id")
-        .and_then(Value::as_str)
-        .and_then(normalize_id)
-        .and_then(|id| Some(dashed_id(&id)));
-      if let Some(full_id) = full_row {
-        if let Ok(full) = client.get(&format!("/pages/{}", full_id)).await {
-          rows.push(full);
+    let rows: Vec<Value> = query_rows
+      .into_iter()
+      .filter(|row| {
+        !row.get("in_trash").and_then(Value::as_bool).unwrap_or(false)
+          && !row.get("is_archived").and_then(Value::as_bool).unwrap_or(false)
+      })
+      .collect();
+
+    let mut date_cells = vec![];
+    for (row_index, row) in rows.iter().enumerate() {
+      let props = row.get("properties").and_then(Value::as_object);
+      for prop in &properties {
+        if prop.kind != "date" {
           continue;
         }
+        let Some(value) = props.and_then(|map| map.get(&prop.name)) else {
+          continue;
+        };
+        let Some(date) = value.get("date") else {
+          continue;
+        };
+        let Some(start_raw) = date.get("start").and_then(Value::as_str) else {
+          continue;
+        };
+        let Some(start_ts) = date_string_to_timestamp(start_raw) else {
+          continue;
+        };
+        let end_ts = date
+          .get("end")
+          .and_then(Value::as_str)
+          .and_then(date_string_to_timestamp);
+        date_cells.push(SidecarDateCell {
+          row_index,
+          field: prop.name.clone(),
+          start: start_ts.to_string(),
+          end: end_ts.map(|ts| ts.to_string()),
+          include_time: start_raw.contains('T'),
+        });
       }
-      rows.push(row);
     }
+
+    let sidecar_db = SidecarDatabase {
+      properties: sidecar_properties,
+      views: sidecar_views,
+      date_cells,
+    };
+    sidecar.databases.insert(canonical_id32.clone(), sidecar_db.clone());
 
     data_source_map.insert(ds_id.clone(), data_source.clone());
     built.push(BuiltDatabase {
@@ -2298,6 +2341,15 @@ fn count_pages(node: &PageNode) -> usize {
   1 + node.children.iter().map(count_pages).sum::<usize>()
 }
 
+pub async fn fetch_notion_root_title(token: &str, root: &str) -> Result<String, ImporterError> {
+  let root_id = normalize_id(root).ok_or_else(|| {
+    ImporterError::InvalidPath("Could not find a Notion page ID in the root URL or ID".to_string())
+  })?;
+  let client = NotionClient::new(token.trim().to_string());
+  let page = client.get(&format!("/pages/{}", dashed_id(&root_id))).await?;
+  Ok(page_title_from_page(&page))
+}
+
 pub async fn preview_notion_workspace(token: &str, root: &str) -> Result<NotionApiPreview, ImporterError> {
   let root_id = normalize_id(root).ok_or_else(|| {
     ImporterError::InvalidPath("Could not find a Notion page ID in the root URL or ID".to_string())
@@ -2306,9 +2358,10 @@ pub async fn preview_notion_workspace(token: &str, root: &str) -> Result<NotionA
   let mut discovery = NotionDiscovery {
     client: client.clone(),
     containers: vec![],
+    fetch_page_details: false,
   };
-  let mut discovery = discovery.discover(&root_id).await?;
-  let (_built, sidecar, _) = build_databases(&client, &mut discovery, false).await?;
+  let mut discovery = discovery.discover(&root_id, false, false).await?;
+  let (_built, sidecar, _) = build_databases(&client, &mut discovery, false, false).await?;
   let mut view_types = HashMap::new();
   let views: usize = sidecar.databases.values().map(|db| db.views.len()).sum();
   for db in sidecar.databases.values() {
@@ -2316,6 +2369,16 @@ pub async fn preview_notion_workspace(token: &str, root: &str) -> Result<NotionA
       *view_types.entry(view.layout.clone()).or_insert(0) += 1;
     }
   }
+  let view_types = if sidecar
+    .databases
+    .values()
+    .flat_map(|db| db.views.iter())
+    .all(|view| view.layout != "table")
+  {
+    view_types
+  } else {
+    HashMap::new()
+  };
   Ok(NotionApiPreview {
     root_title: discovery.root.title.clone(),
     pages: count_pages(&discovery.root),
@@ -2337,9 +2400,10 @@ pub async fn build_notion_api_zip(
   let mut discovery = NotionDiscovery {
     client: client.clone(),
     containers: vec![],
+    fetch_page_details: true,
   };
-  let mut discovery = discovery.discover(&root_id).await?;
-  let (built, mut sidecar, _) = build_databases(&client, &mut discovery, true).await?;
+  let mut discovery = discovery.discover(&root_id, true, true).await?;
+  let (built, mut sidecar, _) = build_databases(&client, &mut discovery, true, true).await?;
   // Refresh inline database metadata after sidecar database view ids are known.
   // (build_databases already attached them via container_to_view.)
   discovery.root.title = discovery.root.title.trim().to_string();

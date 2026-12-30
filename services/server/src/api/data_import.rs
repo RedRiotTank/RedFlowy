@@ -8,7 +8,7 @@ use app_error::AppError;
 
 use aws_sdk_s3::primitives::ByteStream;
 use database::file::BucketClient;
-use collab_importer::notion_api::{build_notion_api_zip, preview_notion_workspace};
+use collab_importer::notion_api::{build_notion_api_zip, fetch_notion_root_title, preview_notion_workspace};
 
 use crate::biz::workspace::ops::{create_empty_workspace, create_upload_task, num_pending_task};
 use base64::engine::general_purpose::STANDARD;
@@ -88,72 +88,133 @@ async fn notion_api_import_handler(
   check_maximum_task(&state, uid).await?;
   let (user_name, user_email) = select_name_and_email_from_uuid(&state.pg_pool, &user_uuid).await?;
   let host = get_host_from_request(&req);
+  let user_uuid_value = *user_uuid;
 
-  let temp_path = temp_dir().join(format!("notion_api_import_{}.zip", Uuid::new_v4()));
-  let summary = match build_notion_api_zip(&params.token, &params.root, &temp_path).await {
-    Ok(summary) => summary,
-    Err(err) => {
-      let _ = tokio::fs::remove_file(&temp_path).await;
-      return Err(mask_error(err.into()).into());
-    },
-  };
-  let file_size = tokio::fs::metadata(&temp_path)
+  // Validate credentials and resolve the root title before starting the background preparation.
+  let root_title = fetch_notion_root_title(&params.token, &params.root)
     .await
-    .map(|meta| meta.len() as usize)
-    .unwrap_or(0);
+    .map_err(|e| mask_error(e.into()))?;
   let workspace_name = params
     .workspace_name
     .as_deref()
     .map(str::trim)
     .filter(|name| !name.is_empty())
     .map(str::to_string)
-    .unwrap_or_else(|| summary.root_title.clone());
-
-  let workspace = create_empty_workspace(
-    &state.pg_pool,
-    state.workspace_access_control.clone(),
-    &state.collab_storage,
-    &state.metrics.collab_metrics,
-    &user_uuid,
-    uid,
-    &workspace_name,
-  )
-  .await?;
-  let workspace_id = workspace.workspace_id.to_string();
-  if let Err(err) = upload_file_with_retry(&state, &workspace_id, &temp_path).await {
-    let _ = tokio::fs::remove_file(&temp_path).await;
-    return Err(err.into());
-  }
-  let _ = tokio::fs::remove_file(&temp_path).await;
-
+    .unwrap_or(root_title);
   let task_id = Uuid::new_v4();
-  let timestamp = chrono::Utc::now().timestamp();
-  let task = json!({
-    "notion": {
-      "uid": uid,
-      "user_name": user_name,
-      "user_email": user_email,
-      "task_id": task_id.to_string(),
-      "workspace_id": workspace_id,
-      "file_size": file_size,
-      "created_at": timestamp,
-      "s3_key": workspace_id,
-      "host": host,
-      "workspace_name": workspace_name,
+
+  let token = params.token;
+  let root = params.root;
+  let pg_pool = state.pg_pool.clone();
+  let workspace_access_control = state.workspace_access_control.clone();
+  let collab_storage = state.collab_storage.clone();
+  let collab_metrics = state.metrics.collab_metrics.clone();
+  let bucket_client = state.bucket_client.clone();
+  let redis_connection_manager = state.redis_connection_manager.clone();
+
+  // Building the import ZIP can take longer than a single reverse-proxy request, especially when
+  // downloading views and row documents from Notion. Prepare it in the background and hand it to
+  // the existing worker pipeline once ready.
+  actix_web::rt::spawn(async move {
+    let temp_path = temp_dir().join(format!("notion_api_import_{}.zip", task_id));
+    let summary = match build_notion_api_zip(&token, &root, &temp_path).await {
+      Ok(summary) => summary,
+      Err(err) => {
+        error!("Notion API import preparation failed: {}", err);
+        let _ = tokio::fs::remove_file(&temp_path).await;
+        return;
+      },
+    };
+    let file_size = tokio::fs::metadata(&temp_path)
+      .await
+      .map(|meta| meta.len() as usize)
+      .unwrap_or(0);
+
+    let workspace = match create_empty_workspace(
+      &pg_pool,
+      workspace_access_control,
+      &collab_storage,
+      &collab_metrics,
+      &user_uuid_value,
+      uid,
+      &workspace_name,
+    )
+    .await
+    {
+      Ok(workspace) => workspace,
+      Err(err) => {
+        error!("Notion API import failed to create workspace: {}", err);
+        let _ = tokio::fs::remove_file(&temp_path).await;
+        return;
+      },
+    };
+    let workspace_id = workspace.workspace_id.to_string();
+
+    let mut attempt = 0;
+    let max_retries = 3;
+    loop {
+      let stream = match ByteStream::from_path(&temp_path).await {
+        Ok(stream) => stream,
+        Err(err) => {
+          error!("Notion API import failed to read prepared zip: {}", err);
+          let _ = tokio::fs::remove_file(&temp_path).await;
+          return;
+        },
+      };
+      let result = bucket_client
+        .put_blob_with_content_type(&workspace_id, stream, "application/zip")
+        .await;
+      match result {
+        Ok(_) => break,
+        Err(AppError::ServiceTemporaryUnavailable(_)) if attempt < max_retries => {
+          attempt += 1;
+          tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        },
+        Err(err) => {
+          error!("Notion API import failed to upload zip: {}", err);
+          let _ = tokio::fs::remove_file(&temp_path).await;
+          return;
+        },
+      }
     }
+    let _ = tokio::fs::remove_file(&temp_path).await;
+
+    let timestamp = chrono::Utc::now().timestamp();
+    let task = json!({
+      "notion": {
+        "uid": uid,
+        "user_name": user_name,
+        "user_email": user_email,
+        "task_id": task_id.to_string(),
+        "workspace_id": workspace_id,
+        "file_size": file_size,
+        "created_at": timestamp,
+        "s3_key": workspace_id,
+        "host": host,
+        "workspace_name": workspace_name,
+      }
+    });
+    if let Err(err) = create_upload_task(
+      uid,
+      task_id,
+      task,
+      &host,
+      &workspace_id,
+      file_size,
+      None,
+      &redis_connection_manager,
+      &pg_pool,
+    )
+    .await
+    {
+      error!("Notion API import failed to enqueue task: {}", err);
+      return;
+    }
+    info!(
+      "Notion API import prepared in background: task={} workspace={} pages={} databases={} views={}",
+      task_id, workspace_id, summary.pages, summary.databases, summary.views
+    );
   });
-  create_upload_task(
-    uid,
-    task_id,
-    task,
-    &host,
-    &workspace_id,
-    file_size,
-    None,
-    &state.redis_connection_manager,
-    &state.pg_pool,
-  )
-  .await?;
 
   let data = CreateImportTaskResponse {
     task_id: task_id.to_string(),

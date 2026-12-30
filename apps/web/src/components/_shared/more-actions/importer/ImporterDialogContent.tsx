@@ -271,7 +271,7 @@ function ImporterDialogContent({ source, onSuccess }: { source?: string; onSucce
                 'inline-flex h-8 items-center justify-center rounded-300 border border-border-primary bg-background-primary px-3 text-sm font-medium text-text-primary transition-colors hover:bg-fill-content-hover disabled:cursor-not-allowed disabled:opacity-50'
               }
             >
-              {t('web.notionPreview')}
+              {previewing ? t('web.notionPreviewing') : t('web.notionPreview')}
             </button>
             <button
               type={'button'}

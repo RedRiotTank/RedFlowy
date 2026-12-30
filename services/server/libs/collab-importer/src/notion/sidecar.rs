@@ -50,6 +50,19 @@ pub struct SidecarDatabase {
   pub properties: Vec<SidecarProperty>,
   #[serde(default)]
   pub views: Vec<SidecarView>,
+  #[serde(default)]
+  pub date_cells: Vec<SidecarDateCell>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SidecarDateCell {
+  pub row_index: usize,
+  pub field: String,
+  pub start: String,
+  #[serde(default)]
+  pub end: Option<String>,
+  #[serde(default)]
+  pub include_time: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
