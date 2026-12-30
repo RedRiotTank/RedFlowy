@@ -3,6 +3,7 @@ use crate::imported_collab::{ImportType, ImportedCollab, ImportedCollabInfo};
 
 use collab_database::database::{Database, get_row_document_id};
 use collab_database::entity::{FieldType, default_type_option_data_from_type};
+use collab_database::fields::{FieldSettingsBuilder, FieldVisibility};
 use collab_database::template::csv::{CSVResource, CSVTemplate};
 use collab_document::blocks::{BlockType, DocumentData, TextDelta, mention_block_data, mention_block_delta};
 use collab_document::document::Document;
@@ -532,6 +533,7 @@ impl NotionPage {
     match &self.notion_file {
       NotionFile::CSV {
         file_path,
+        view_file_path,
         row_documents,
         ..
       } => {
@@ -572,6 +574,14 @@ impl NotionPage {
           apply_imported_database_layout(&mut database, *layout_hint);
         }
         apply_imported_database_relations(&mut database, &content, file_path.parent(), &self.notion_name);
+        apply_imported_view_visibility(&mut database, view_file_path.as_deref());
+        if let Some(view_id) = database.get_first_database_view_id() {
+          let database_name = self.notion_name.clone();
+
+          database.update_database_view(&view_id, |update| {
+            update.set_name(database_name);
+          });
+        }
         let mut row_documents = row_documents.clone();
 
         if let Some(field) = database.get_primary_field() {
@@ -1098,6 +1108,49 @@ fn apply_imported_database_relations(
           .set_field_type(relation_field_type)
           .set_type_option(relation_field_type, Some(type_option));
       });
+    }
+  }
+}
+
+fn apply_imported_view_visibility(database: &mut Database, view_file_path: Option<&Path>) {
+  let Some(view_file_path) = view_file_path else {
+    return;
+  };
+  let Ok(content) = std::fs::read_to_string(view_file_path) else {
+    return;
+  };
+  let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
+  let mut reader = csv::ReaderBuilder::new()
+    .flexible(true)
+    .from_reader(content.as_bytes());
+  let Ok(headers) = reader.headers().cloned() else {
+    return;
+  };
+  let visible_headers: HashSet<String> = headers
+    .iter()
+    .map(|header| header.trim().to_lowercase())
+    .filter(|header| !header.is_empty())
+    .collect();
+
+  if visible_headers.is_empty() {
+    return;
+  }
+
+  let Some(view_id) = database.get_first_database_view_id() else {
+    return;
+  };
+  let fields = database.get_fields(None);
+
+  for field in fields {
+    if field.is_primary {
+      continue;
+    }
+    if !visible_headers.contains(&field.name.trim().to_lowercase()) {
+      let settings = FieldSettingsBuilder::new(&field.id)
+        .visibility(FieldVisibility::AlwaysHidden)
+        .build();
+
+      database.update_field_settings(&view_id, Some(vec![field.id]), settings);
     }
   }
 }

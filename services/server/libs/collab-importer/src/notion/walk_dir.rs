@@ -279,6 +279,11 @@ fn process_csv_dir(
     .or_else(|| NotionDatabaseLayoutHint::from_name(&name));
   let notion_file = NotionFile::CSV {
     file_path: all_csv_file_path.clone(),
+    view_file_path: if csv_file_path.exists() {
+      Some(csv_file_path.clone())
+    } else {
+      None
+    },
     size: file_size,
     resources,
     row_documents,
@@ -426,6 +431,7 @@ fn process_csv_file(
   let layout_hint = NotionDatabaseLayoutHint::from_name(&name);
   let notion_file = NotionFile::CSV {
     file_path,
+    view_file_path: None,
     size: file_size,
     resources,
     row_documents: vec![],
@@ -758,6 +764,7 @@ fn notion_file_from_path(path: &Path, no_subpages: bool) -> Option<NotionFile> {
       if file_name.contains("_all") {
         Some(NotionFile::CSV {
           file_path: path.to_path_buf(),
+          view_file_path: None,
           size: file_size,
           resources: vec![],
           row_documents: vec![],

@@ -56,6 +56,7 @@ pub enum NotionFile {
   Empty,
   CSV {
     file_path: PathBuf,
+    view_file_path: Option<PathBuf>,
     size: u64,
     resources: Vec<Resource>,
     row_documents: Vec<ImportedRowDocument>,
