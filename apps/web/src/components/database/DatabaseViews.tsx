@@ -7,6 +7,7 @@ import { Board } from '@/components/database/board';
 import { Calendar } from '@/components/database/calendar';
 import { Gallery } from '@/components/database/gallery';
 import { List } from '@/components/database/list';
+import { Timeline } from '@/components/database/timeline';
 import { DatabaseConditionsContext } from '@/components/database/components/conditions/context';
 import { DatabaseTabs } from '@/components/database/components/tabs';
 import { Grid } from '@/components/database/grid';
@@ -86,6 +87,8 @@ function DatabaseViews ({
         return <List />;
       case DatabaseViewLayout.Gallery:
         return <Gallery />;
+      case DatabaseViewLayout.Timeline:
+        return <Timeline />;
     }
   }, [layout]);
 
@@ -102,6 +105,7 @@ function DatabaseViews ({
           includeTabs={false}
         />;
       case DatabaseViewLayout.Calendar:
+      case DatabaseViewLayout.Timeline:
         return <CalendarSkeleton
           includeTitle={false}
           includeTabs={false}

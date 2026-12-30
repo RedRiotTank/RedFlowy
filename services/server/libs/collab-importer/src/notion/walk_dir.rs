@@ -163,15 +163,20 @@ fn process_space_dir(
 
   Some(NotionPage {
     notion_name: name.clone(),
-    notion_id: Some(id.unwrap_or_else(|| name.clone())),
+    notion_id: Some(id.clone().unwrap_or_else(|| name.clone())),
     children,
     notion_file: NotionFile::Empty,
     external_links: vec![],
-    view_id: uuid::Uuid::new_v4().to_string(),
+    view_id: notion_export
+      .sidecar
+      .view_id_for(id.as_deref())
+      .map(str::to_string)
+      .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
     host: host.to_string(),
     workspace_id: workspace_id.to_string(),
     is_dir: true,
     csv_relation: notion_export.csv_relation.clone(),
+    sidecar: notion_export.sidecar.clone(),
   })
 }
 
@@ -292,15 +297,20 @@ fn process_csv_dir(
 
   let page = NotionPage {
     notion_name: name,
-    notion_id: id,
+    notion_id: id.clone(),
     children,
     notion_file,
     external_links: vec![],
-    view_id: uuid::Uuid::new_v4().to_string(),
+    view_id: notion_export
+      .sidecar
+      .view_id_for(id.as_deref())
+      .map(str::to_string)
+      .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
     host: host.to_string(),
     workspace_id: workspace_id.to_string(),
     is_dir: false,
     csv_relation: notion_export.csv_relation.clone(),
+    sidecar: notion_export.sidecar.clone(),
   };
 
   notion_export
@@ -361,15 +371,20 @@ fn process_md_dir(
   };
   Some(NotionPage {
     notion_name: name,
-    notion_id: id,
+    notion_id: id.clone(),
     children,
     notion_file,
     external_links,
-    view_id: uuid::Uuid::new_v4().to_string(),
+    view_id: notion_export
+      .sidecar
+      .view_id_for(id.as_deref())
+      .map(str::to_string)
+      .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
     host: host.to_string(),
     workspace_id: workspace_id.to_string(),
     is_dir: false,
     csv_relation: notion_export.csv_relation.clone(),
+    sidecar: notion_export.sidecar.clone(),
   })
 }
 
@@ -440,15 +455,20 @@ fn process_csv_file(
 
   Some(NotionPage {
     notion_name: name,
-    notion_id: id,
+    notion_id: id.clone(),
     children: vec![],
     notion_file,
     external_links: vec![],
-    view_id: uuid::Uuid::new_v4().to_string(),
+    view_id: notion_export
+      .sidecar
+      .view_id_for(id.as_deref())
+      .map(str::to_string)
+      .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
     host: host.to_string(),
     workspace_id: workspace_id.to_string(),
     is_dir: false,
     csv_relation: notion_export.csv_relation.clone(),
+    sidecar: notion_export.sidecar.clone(),
   })
 }
 
@@ -479,15 +499,20 @@ fn process_md_file(
   }
   Some(NotionPage {
     notion_name: name,
-    notion_id: id,
+    notion_id: id.clone(),
     children: vec![],
     notion_file,
     external_links,
-    view_id: uuid::Uuid::new_v4().to_string(),
+    view_id: notion_export
+      .sidecar
+      .view_id_for(id.as_deref())
+      .map(str::to_string)
+      .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
     host: host.to_string(),
     workspace_id: workspace_id.to_string(),
     is_dir: false,
     csv_relation: notion_export.csv_relation.clone(),
+    sidecar: notion_export.sidecar.clone(),
   })
 }
 

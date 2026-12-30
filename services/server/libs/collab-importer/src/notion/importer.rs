@@ -1,12 +1,13 @@
 use crate::error::ImporterError;
 use crate::imported_collab::{ImportType, ImportedCollab, ImportedCollabInfo};
 use crate::notion::file::{NotionDatabaseLayoutHint, NotionFile};
+use crate::notion::sidecar::NotionSidecar;
 use crate::notion::page::{CollabResource, NotionPage, build_imported_collab_recursively};
 use crate::notion::walk_dir::{file_name_from_path, process_entry, walk_sub_dir};
 use collab_folder::hierarchy_builder::{
   NestedChildViewBuilder, NestedViews, ParentChildViews, ViewExtraBuilder,
 };
-use collab_folder::{SpaceInfo, SpacePermission, ViewLayout};
+use collab_folder::{IconType, SpaceInfo, SpacePermission, ViewIcon, ViewLayout};
 use futures::stream;
 use futures::stream::{Stream, StreamExt};
 use std::collections::{HashMap, HashSet};
@@ -94,6 +95,7 @@ impl NotionImporter {
     let notion_export = NotionExportContext {
       csv_relation,
       no_subpages,
+      sidecar: NotionSidecar::load_from_dir(&self.path),
     };
 
     let path = self.path.clone();
@@ -288,18 +290,39 @@ impl ImportedInfo {
   }
 }
 
+fn folder_layout_for_sidecar(layout: &str) -> ViewLayout {
+  match layout {
+    "board" => ViewLayout::Board,
+    "calendar" => ViewLayout::Calendar,
+    _ => ViewLayout::Grid,
+  }
+}
+
 #[async_recursion::async_recursion]
 async fn convert_notion_page_to_parent_child(
   parent_id: &str,
   notion_page: &NotionPage,
   uid: i64,
 ) -> ParentChildViews {
-  let view_layout = match notion_page.notion_file {
+  let sidecar_db = notion_page
+    .sidecar
+    .database_for(notion_page.notion_id.as_deref());
+  let view_layout = match &notion_page.notion_file {
     NotionFile::Empty => ViewLayout::Document,
-    NotionFile::CSV { layout_hint, .. } => match layout_hint {
-      Some(NotionDatabaseLayoutHint::Board) => ViewLayout::Board,
-      Some(NotionDatabaseLayoutHint::Calendar) => ViewLayout::Calendar,
-      _ => ViewLayout::Grid,
+    NotionFile::CSV { layout_hint, .. } => {
+      if let Some(sidecar_db) = sidecar_db {
+        sidecar_db
+          .views
+          .first()
+          .map(|view| folder_layout_for_sidecar(&view.layout))
+          .unwrap_or(ViewLayout::Grid)
+      } else {
+        match layout_hint {
+          Some(NotionDatabaseLayoutHint::Board) => ViewLayout::Board,
+          Some(NotionDatabaseLayoutHint::Calendar) => ViewLayout::Calendar,
+          _ => ViewLayout::Grid,
+        }
+      }
     },
     NotionFile::CSVPart { .. } => ViewLayout::Grid,
     NotionFile::Markdown { .. } => ViewLayout::Document,
@@ -309,6 +332,27 @@ async fn convert_notion_page_to_parent_child(
     .with_layout(view_layout)
     .with_view_id(&notion_page.view_id);
 
+  // Saved views of a sidecar-imported Notion database become child folder views
+  // of the database page so the database tabs can switch between them.
+  if let Some(sidecar_db) = sidecar_db {
+    if !matches!(notion_page.notion_file, NotionFile::CSV { .. }) {
+      // Only databases use saved views.
+    } else {
+      let mut saved_views = vec![];
+      for view in sidecar_db.views.iter().skip(1) {
+        let child = NestedChildViewBuilder::new(uid, notion_page.view_id.clone())
+          .with_view_id(&view.id)
+          .with_name(&view.name)
+          .with_layout(folder_layout_for_sidecar(&view.layout))
+          .build();
+        saved_views.push(child);
+      }
+      if !saved_views.is_empty() {
+        view_builder = view_builder.with_children(saved_views);
+      }
+    }
+  }
+
   for child_notion_page in &notion_page.children {
     view_builder = view_builder
       .with_child_view_builder(|_| async {
@@ -317,12 +361,54 @@ async fn convert_notion_page_to_parent_child(
       .await;
   }
 
-  view_builder.build()
+  let mut built = view_builder.build();
+
+  if let Some(meta) = notion_page
+    .sidecar
+    .page_meta_for(notion_page.notion_id.as_deref())
+  {
+    if let Some(icon) = &meta.icon {
+      if !icon.value.is_empty() {
+        let ty = if icon.kind == "url" {
+          IconType::Url
+        } else {
+          IconType::Emoji
+        };
+        built.view.icon = Some(ViewIcon {
+          ty,
+          value: icon.value.clone(),
+        });
+      }
+    }
+    if let Some(cover) = &meta.cover {
+      if !cover.value.is_empty() {
+        let mut extra = built
+          .view
+          .extra
+          .as_deref()
+          .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+          .unwrap_or_else(|| serde_json::json!({}));
+        if let Some(obj) = extra.as_object_mut() {
+          obj.insert(
+            "cover".to_string(),
+            serde_json::json!({
+              "type": if cover.cover_type.is_empty() { "custom" } else { cover.cover_type.as_str() },
+              "value": cover.value,
+            }),
+          );
+        }
+        built.view.extra = Some(extra.to_string());
+      }
+    }
+  }
+
+  built
 }
 
 pub struct NotionExportContext {
   pub csv_relation: CSVRelation,
   pub no_subpages: bool,
+  pub sidecar: Arc<NotionSidecar>,
 }
 
 /// [CSVRelation] manages parent-child relationships between CSV files exported in zip format from Notion.

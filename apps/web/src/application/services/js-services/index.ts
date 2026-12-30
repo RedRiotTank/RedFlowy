@@ -26,7 +26,7 @@ import {
   fetchViewInfo,
 } from '@/application/services/js-services/fetch';
 import { APIService } from '@/application/services/js-services/http';
-import { AFService, AFServiceConfig } from '@/application/services/services.type';
+import { AFService, AFServiceConfig, NotionApiImportPayload } from '@/application/services/services.type';
 import { emit, EventType } from '@/application/session';
 import { afterAuth, AUTH_CALLBACK_URL, withSignIn } from '@/application/session/sign_in';
 import { getTokenParsed } from '@/application/session/token';
@@ -604,6 +604,14 @@ export class AFClientService implements AFService {
     const task = await APIService.createImportTask(file);
 
     await APIService.uploadImportFile(task.presignedUrl, file, onProgress);
+  }
+
+  previewNotionApi(payload: NotionApiImportPayload) {
+    return APIService.previewNotionApi(payload);
+  }
+
+  importNotionApi(payload: NotionApiImportPayload) {
+    return APIService.importNotionApi(payload);
   }
 
   async createSpace(workspaceId: string, payload: CreateSpacePayload) {

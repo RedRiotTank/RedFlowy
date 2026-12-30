@@ -390,6 +390,9 @@ export enum YjsDatabaseKey {
   document_templates = 'document_templates',
   calendar_preview_field_ids = 'calendar_preview_field_ids',
   show_template_progress = 'show_template_progress',
+  zoom_level = 'zoom_level',
+  show_table = 'show_table',
+  timeline_preview_field_ids = 'timeline_preview_field_ids',
   icon = 'icon',
   is_inline = 'is_inline',
   auto_fill = 'auto_fill',
@@ -562,6 +565,7 @@ export enum DatabaseViewLayout {
   Calendar = 2,
   List = 3,
   Gallery = 4,
+  Timeline = 5,
 }
 
 export interface YDatabaseView extends Y.Map<unknown> {
@@ -619,6 +623,22 @@ export interface YDatabaseLayoutSettings extends Y.Map<unknown> {
 
   // DatabaseViewLayout.Calendar
   get(key: '2'): YDatabaseCalendarLayoutSetting;
+
+  // DatabaseViewLayout.Timeline
+  get(key: '5'): YDatabaseTimelineLayoutSetting;
+}
+
+export interface YDatabaseTimelineLayoutSetting extends Y.Map<unknown> {
+  get(key: YjsDatabaseKey.field_id): string;
+
+  // eslint-disable-next-line @typescript-eslint/unified-signatures
+  get(key: YjsDatabaseKey.zoom_level): string | number | undefined;
+
+  // eslint-disable-next-line @typescript-eslint/unified-signatures
+  get(key: YjsDatabaseKey.show_table): boolean | undefined;
+
+  // eslint-disable-next-line @typescript-eslint/unified-signatures
+  get(key: YjsDatabaseKey.timeline_preview_field_ids): string | undefined;
 }
 
 export interface YDatabaseBoardLayoutSetting extends Y.Map<unknown> {
@@ -801,6 +821,7 @@ export const databaseLayoutMap = {
   [DatabaseViewLayout.Calendar]: 'calendar',
   [DatabaseViewLayout.List]: 'list',
   [DatabaseViewLayout.Gallery]: 'gallery',
+  [DatabaseViewLayout.Timeline]: 'timeline',
 };
 
 export enum FontLayout {

@@ -8,6 +8,7 @@ use app_error::AppError;
 
 use aws_sdk_s3::primitives::ByteStream;
 use database::file::BucketClient;
+use collab_importer::notion_api::{build_notion_api_zip, preview_notion_workspace};
 
 use crate::biz::workspace::ops::{create_empty_workspace, create_upload_task, num_pending_task};
 use base64::engine::general_purpose::STANDARD;
@@ -17,6 +18,7 @@ use database::workspace::select_import_task_by_state;
 use database_entity::dto::{CreateImportTask, CreateImportTaskResponse};
 use futures_util::StreamExt;
 use infra::env_util::get_env_var;
+use serde::Deserialize;
 use serde_json::json;
 use shared_entity::dto::import_dto::{ImportTaskDetail, UserImportTask};
 use shared_entity::response::{AppResponse, JsonAppResponse};
@@ -36,6 +38,128 @@ pub fn data_import_scope() -> Scope {
         .route(web::get().to(get_import_detail_handler)),
     )
     .service(web::resource("/create").route(web::post().to(create_import_handler)))
+    .service(web::resource("/notion/preview").route(web::post().to(notion_api_preview_handler)))
+    .service(web::resource("/notion").route(web::post().to(notion_api_import_handler)))
+}
+
+#[derive(Debug, Deserialize, Validate)]
+pub struct NotionApiImportRequest {
+  #[validate(length(min = 10, message = "Notion token is required"))]
+  pub token: String,
+  #[serde(default)]
+  pub client_id: Option<String>,
+  #[validate(length(min = 1, message = "A Notion root page URL or ID is required"))]
+  pub root: String,
+  #[serde(default)]
+  pub workspace_name: Option<String>,
+}
+
+fn mask_error(error: anyhow::Error) -> AppError {
+  let message = error.to_string();
+  // Defensive: never echo credentials if a transport layer ever includes them.
+  AppError::InvalidRequest(message.chars().take(400).collect())
+}
+
+#[instrument(level = "debug", skip_all)]
+async fn notion_api_preview_handler(
+  _user_uuid: UserUuid,
+  state: Data<AppState>,
+  payload: Json<NotionApiImportRequest>,
+) -> actix_web::Result<JsonAppResponse<collab_importer::notion_api::NotionApiPreview>> {
+  let params = payload.into_inner();
+  params.validate().map_err(AppError::from)?;
+  let _ = &state;
+  let preview = preview_notion_workspace(&params.token, &params.root)
+    .await
+    .map_err(|e| mask_error(e.into()))?;
+  Ok(AppResponse::Ok().with_data(preview).into())
+}
+
+#[instrument(level = "debug", skip_all)]
+async fn notion_api_import_handler(
+  user_uuid: UserUuid,
+  state: Data<AppState>,
+  payload: Json<NotionApiImportRequest>,
+  req: HttpRequest,
+) -> actix_web::Result<JsonAppResponse<CreateImportTaskResponse>> {
+  let params = payload.into_inner();
+  params.validate().map_err(AppError::from)?;
+  let uid = state.user_cache.get_user_uid(&user_uuid).await?;
+  check_maximum_task(&state, uid).await?;
+  let (user_name, user_email) = select_name_and_email_from_uuid(&state.pg_pool, &user_uuid).await?;
+  let host = get_host_from_request(&req);
+
+  let temp_path = temp_dir().join(format!("notion_api_import_{}.zip", Uuid::new_v4()));
+  let summary = match build_notion_api_zip(&params.token, &params.root, &temp_path).await {
+    Ok(summary) => summary,
+    Err(err) => {
+      let _ = tokio::fs::remove_file(&temp_path).await;
+      return Err(mask_error(err.into()).into());
+    },
+  };
+  let file_size = tokio::fs::metadata(&temp_path)
+    .await
+    .map(|meta| meta.len() as usize)
+    .unwrap_or(0);
+  let workspace_name = params
+    .workspace_name
+    .as_deref()
+    .map(str::trim)
+    .filter(|name| !name.is_empty())
+    .map(str::to_string)
+    .unwrap_or_else(|| summary.root_title.clone());
+
+  let workspace = create_empty_workspace(
+    &state.pg_pool,
+    state.workspace_access_control.clone(),
+    &state.collab_storage,
+    &state.metrics.collab_metrics,
+    &user_uuid,
+    uid,
+    &workspace_name,
+  )
+  .await?;
+  let workspace_id = workspace.workspace_id.to_string();
+  if let Err(err) = upload_file_with_retry(&state, &workspace_id, &temp_path).await {
+    let _ = tokio::fs::remove_file(&temp_path).await;
+    return Err(err.into());
+  }
+  let _ = tokio::fs::remove_file(&temp_path).await;
+
+  let task_id = Uuid::new_v4();
+  let timestamp = chrono::Utc::now().timestamp();
+  let task = json!({
+    "notion": {
+      "uid": uid,
+      "user_name": user_name,
+      "user_email": user_email,
+      "task_id": task_id.to_string(),
+      "workspace_id": workspace_id,
+      "file_size": file_size,
+      "created_at": timestamp,
+      "s3_key": workspace_id,
+      "host": host,
+      "workspace_name": workspace_name,
+    }
+  });
+  create_upload_task(
+    uid,
+    task_id,
+    task,
+    &host,
+    &workspace_id,
+    file_size,
+    None,
+    &state.redis_connection_manager,
+    &state.pg_pool,
+  )
+  .await?;
+
+  let data = CreateImportTaskResponse {
+    task_id: task_id.to_string(),
+    presigned_url: String::new(),
+  };
+  Ok(AppResponse::Ok().with_data(data).into())
 }
 
 #[instrument(level = "debug", skip_all)]

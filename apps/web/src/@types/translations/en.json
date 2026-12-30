@@ -1430,7 +1430,8 @@
         "board": "Board",
         "calendar": "Calendar",
         "list": "List",
-        "gallery": "Gallery"
+        "gallery": "Gallery",
+        "timeline": "Timeline"
       },
       "numberOfVisibleFields": "{} shown",
       "rowLayout": {
@@ -2839,7 +2840,23 @@
     },
     "visitOurWebsite": "Visit our official website",
     "addMessagesToPage": "Add messages to page",
-    "addMessagesToPageDisabled": "No messages available"
+    "addMessagesToPageDisabled": "No messages available",
+    "importNotionApi": "Import from Notion API",
+    "notionApiDescription": "Connect with your Notion integration token to import pages, databases and saved views directly.",
+    "notionToken": "Notion integration token",
+    "notionClientId": "Client ID (optional)",
+    "notionRoot": "Start page URL or ID",
+    "notionTokenPlaceholder": "ntn_… or secret_…",
+    "notionClientIdPlaceholder": "Optional client ID",
+    "notionRootPlaceholder": "https://www.notion.so/… or page ID",
+    "notionPreview": "Preview",
+    "notionImportAction": "Import workspace",
+    "notionPreviewSummary": "{{pages}} pages, {{databases}} databases, {{views}} saved views",
+    "notionPreviewHint": "Nothing is uploaded yet. Preview checks access and counts what will be imported.",
+    "notionImporting": "Reading Notion workspace and preparing import…",
+    "notionImportStarted": "Import started. Your new workspace will appear in the sidebar shortly.",
+    "notionCredentialsRequired": "Enter your Notion integration token and a start page.",
+    "notionZipTab": "Notion export (.zip)"
   },
   "globalComment": {
     "comments": "Comments",

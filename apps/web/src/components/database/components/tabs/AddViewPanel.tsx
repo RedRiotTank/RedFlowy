@@ -47,6 +47,7 @@ export function AddViewPanel({
       [DatabaseViewLayout.Calendar]: t('grid.settings.viewLayouts.calendar'),
       [DatabaseViewLayout.List]: t('grid.settings.viewLayouts.list'),
       [DatabaseViewLayout.Gallery]: t('grid.settings.viewLayouts.gallery'),
+      [DatabaseViewLayout.Timeline]: t('grid.settings.viewLayouts.timeline'),
     }),
     [t]
   );

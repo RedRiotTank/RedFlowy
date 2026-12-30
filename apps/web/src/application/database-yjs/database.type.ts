@@ -56,6 +56,20 @@ export interface Filter {
   content: string;
 }
 
+export enum TimelineZoomLevel {
+  Day = 0,
+  Week = 1,
+  Month = 2,
+  Quarter = 3,
+}
+
+export interface TimelineLayoutSetting {
+  fieldId: string;
+  zoomLevel: TimelineZoomLevel;
+  showTable: boolean;
+  previewFieldIds: string[];
+}
+
 export enum CalendarLayout {
   MonthLayout = 0,
   WeekLayout = 1,

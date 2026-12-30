@@ -66,6 +66,21 @@ export type AFService = PublishService &
     getAxiosInstance: () => AxiosInstance | null;
   };
 
+export interface NotionApiImportPayload {
+  token: string;
+  client_id?: string;
+  root: string;
+  workspace_name?: string;
+}
+
+export interface NotionApiPreview {
+  root_title: string;
+  pages: number;
+  databases: number;
+  views: number;
+  view_types: Record<string, number>;
+}
+
 export interface AFServiceConfig {
   cloudConfig: AFCloudConfig;
 }
@@ -165,6 +180,8 @@ export interface AppService {
   getActiveSubscription: (workspaceId: string) => Promise<SubscriptionPlan[]>;
   getWorkspaceSubscriptions: (workspaceId: string) => Promise<Subscription[]>;
   importFile: (file: File, onProgress: (progress: number) => void) => Promise<void>;
+  previewNotionApi: (payload: NotionApiImportPayload) => Promise<NotionApiPreview>;
+  importNotionApi: (payload: NotionApiImportPayload) => Promise<{ task_id: string }>;
   createSpace: (workspaceId: string, payload: CreateSpacePayload) => Promise<string>;
   updateSpace: (workspaceId: string, payload: UpdateSpacePayload) => Promise<void>;
   addAppPage: (workspaceId: string, parentViewId: string, payload: CreatePagePayload) => Promise<string>;

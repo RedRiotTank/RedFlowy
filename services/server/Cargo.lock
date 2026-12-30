@@ -2253,6 +2253,7 @@ dependencies = [
  "nanoid",
  "percent-encoding",
  "rayon",
+ "reqwest",
  "sanitize-filename",
  "serde",
  "serde_json",

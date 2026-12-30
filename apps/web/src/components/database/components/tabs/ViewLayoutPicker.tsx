@@ -30,6 +30,11 @@ export const DATABASE_VIEW_LAYOUT_OPTIONS = [
     labelKey: 'grid.settings.viewLayouts.gallery',
     testId: 'gallery',
   },
+  {
+    layout: DatabaseViewLayout.Timeline,
+    labelKey: 'grid.settings.viewLayouts.timeline',
+    testId: 'timeline',
+  },
 ] as const;
 
 export function ViewLayoutPicker({
@@ -47,7 +52,7 @@ export function ViewLayoutPicker({
     <div
       className={cn(
         'grid gap-2',
-        compact ? 'grid-cols-5' : 'grid-cols-3'
+        compact ? 'grid-cols-6' : 'grid-cols-3'
       )}
       role='radiogroup'
       aria-label={t('grid.settings.layout')}

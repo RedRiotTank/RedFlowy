@@ -3,6 +3,7 @@ import { ReactComponent as CalendarSvg } from '@/assets/icons/calendar.svg';
 import { ReactComponent as GallerySvg } from '@/assets/icons/gallery.svg';
 import { ReactComponent as GridSvg } from '@/assets/icons/grid.svg';
 import { ReactComponent as ListSvg } from '@/assets/icons/list.svg';
+import { ReactComponent as TimelineSvg } from '@/assets/icons/timeline.svg';
 import { DatabaseViewLayout } from '@/application/types';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +25,8 @@ export function DatabaseLayoutIcon({
       return <ListSvg className={classes} />;
     case DatabaseViewLayout.Gallery:
       return <GallerySvg className={classes} />;
+    case DatabaseViewLayout.Timeline:
+      return <TimelineSvg className={classes} />;
     case DatabaseViewLayout.Grid:
     default:
       return <GridSvg className={classes} />;

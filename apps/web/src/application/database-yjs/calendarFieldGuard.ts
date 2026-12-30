@@ -31,7 +31,19 @@ export function getCalendarDateFieldDeleteBlockReason(
   }
 
   for (const [, view] of views.entries()) {
-    if (Number(view.get(YjsDatabaseKey.layout)) !== DatabaseViewLayout.Calendar) continue;
+    const viewLayout = Number(view.get(YjsDatabaseKey.layout));
+
+    if (viewLayout === DatabaseViewLayout.Timeline) {
+      const timelineSetting = view.get(YjsDatabaseKey.layout_settings)?.get('5');
+      const timelineFieldId = timelineSetting?.get(YjsDatabaseKey.field_id);
+
+      if (timelineFieldId === fieldId) {
+        return 'This Date property is used by a Timeline view and cannot be deleted. Change the Timeline date field or remove the Timeline view first.';
+      }
+      continue;
+    }
+
+    if (viewLayout !== DatabaseViewLayout.Calendar) continue;
 
     hasCalendarView = true;
 

@@ -13,7 +13,7 @@ import {
   signUpWithPasswordRaw,
 } from '@/application/services/js-services/http/gotrue';
 import { blobToBytes } from '@/application/services/js-services/http/utils';
-import { AFCloudConfig } from '@/application/services/services.type';
+import { AFCloudConfig, NotionApiImportPayload, NotionApiPreview } from '@/application/services/services.type';
 import { afterAuth } from '@/application/session/sign_in';
 import { getTokenParsed, invalidToken, refreshToken as refreshSessionToken } from '@/application/session/token';
 import { emit, EventType } from '@/application/session';
@@ -1533,6 +1533,49 @@ export async function getActiveSubscription(workspaceId: string) {
   }
 
   return Promise.reject(response?.data);
+}
+
+export async function previewNotionApi(payload: NotionApiImportPayload) {
+  try {
+    const res = await axiosInstance?.post<{
+      code: number;
+      data: NotionApiPreview;
+      message: string;
+    }>(`/api/import/notion/preview`, payload);
+
+    if (res?.data.code === 0) {
+      return res.data.data;
+    }
+
+    return Promise.reject(res?.data);
+  } catch (e) {
+    const error = e as { response?: { data?: { message?: string } }; message?: string };
+
+    return Promise.reject(error?.response?.data || error);
+  }
+}
+
+export async function importNotionApi(payload: NotionApiImportPayload) {
+  try {
+    const res = await axiosInstance?.post<{
+      code: number;
+      data: {
+        task_id: string;
+        presigned_url: string;
+      };
+      message: string;
+    }>(`/api/import/notion`, payload);
+
+    if (res?.data.code === 0) {
+      return res.data.data;
+    }
+
+    return Promise.reject(res?.data);
+  } catch (e) {
+    const error = e as { response?: { data?: { message?: string } }; message?: string };
+
+    return Promise.reject(error?.response?.data || error);
+  }
 }
 
 export async function createImportTask(file: File) {

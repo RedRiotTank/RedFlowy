@@ -82,6 +82,7 @@ import {
   YDatabaseGroups,
   YDatabaseLayoutSettings,
   YDatabaseRow,
+  YDatabaseTimelineLayoutSetting,
   YDatabaseRowOrders,
   YDatabaseSort,
   YDatabaseSorts,
@@ -2262,6 +2263,89 @@ function generateCalendarLayoutSettings(
   return layoutSettings;
 }
 
+function createTimelineLayoutSetting(
+  fieldOrders: YDatabaseFieldOrders | { id: string }[],
+  database: YDatabase
+) {
+  const layoutSetting = new Y.Map() as YDatabaseTimelineLayoutSetting;
+  let dateFieldId = '';
+  const orders = Array.isArray(fieldOrders) ? fieldOrders : fieldOrders.toArray();
+
+  orders.some(({ id }) => {
+    const field = database.get(YjsDatabaseKey.fields)?.get(id);
+
+    if (field && Number(field.get(YjsDatabaseKey.type)) === FieldType.DateTime) {
+      dateFieldId = id;
+      return true;
+    }
+
+    return false;
+  });
+
+  layoutSetting.set(YjsDatabaseKey.field_id, dateFieldId);
+  layoutSetting.set(YjsDatabaseKey.zoom_level, 2);
+  layoutSetting.set(YjsDatabaseKey.show_table, false);
+  layoutSetting.set(YjsDatabaseKey.timeline_preview_field_ids, '[]');
+  return layoutSetting;
+}
+
+function ensureTimelineLayoutSetting(view: YDatabaseView, database?: YDatabase) {
+  let layoutSettings = view.get(YjsDatabaseKey.layout_settings);
+
+  if (!layoutSettings) {
+    layoutSettings = new Y.Map() as YDatabaseLayoutSettings;
+    view.set(YjsDatabaseKey.layout_settings, layoutSettings);
+  }
+
+  let setting = layoutSettings.get('5');
+
+  if (!setting) {
+    if (database) {
+      const fieldOrders = view.get(YjsDatabaseKey.field_orders);
+
+      setting = createTimelineLayoutSetting(fieldOrders, database) as unknown as YDatabaseTimelineLayoutSetting;
+    } else {
+      setting = new Y.Map() as YDatabaseTimelineLayoutSetting;
+      setting.set(YjsDatabaseKey.field_id, '');
+      setting.set(YjsDatabaseKey.zoom_level, 2);
+      setting.set(YjsDatabaseKey.show_table, false);
+      setting.set(YjsDatabaseKey.timeline_preview_field_ids, '[]');
+    }
+    layoutSettings.set('5', setting);
+  }
+
+  return setting;
+}
+
+export function useUpdateTimelineLayoutSettingDispatch() {
+  const view = useDatabaseView();
+  const database = useDatabase();
+  const sharedRoot = useSharedRoot();
+
+  return useCallback(
+    (values: { fieldId?: string; zoomLevel?: number; showTable?: boolean; previewFieldIds?: string[] }) => {
+      if (!view) return;
+      executeOperations(
+        sharedRoot,
+        [
+          () => {
+            const setting = ensureTimelineLayoutSetting(view, database);
+
+            if (values.fieldId !== undefined) setting.set(YjsDatabaseKey.field_id, values.fieldId);
+            if (values.zoomLevel !== undefined) setting.set(YjsDatabaseKey.zoom_level, values.zoomLevel);
+            if (values.showTable !== undefined) setting.set(YjsDatabaseKey.show_table, values.showTable);
+            if (values.previewFieldIds !== undefined) {
+              setting.set(YjsDatabaseKey.timeline_preview_field_ids, JSON.stringify(values.previewFieldIds));
+            }
+          },
+        ],
+        'updateTimelineLayoutSetting'
+      );
+    },
+    [database, sharedRoot, view]
+  );
+}
+
 export function useUpdateCalendarLayoutSettingDispatch() {
   const view = useDatabaseView();
   const sharedRoot = useSharedRoot();
@@ -2507,6 +2591,7 @@ const DEFAULT_DATABASE_VIEW_NAMES: Record<DatabaseViewLayout, string> = {
   [DatabaseViewLayout.Calendar]: 'Calendar',
   [DatabaseViewLayout.List]: 'List',
   [DatabaseViewLayout.Gallery]: 'Gallery',
+  [DatabaseViewLayout.Timeline]: 'Timeline',
 };
 
 export interface AddDatabaseViewOptions {
@@ -2532,6 +2617,7 @@ function getViewLayoutForFolder(layout: DatabaseViewLayout): ViewLayout {
     // Grid/Board/Calendar. Keep them under a Grid folder view.
     case DatabaseViewLayout.List:
     case DatabaseViewLayout.Gallery:
+    case DatabaseViewLayout.Timeline:
     case DatabaseViewLayout.Grid:
     default:
       return ViewLayout.Grid;
@@ -2577,6 +2663,7 @@ export function useAddDatabaseView() {
         : undefined;
       const hasCopiedBoardSettings = Boolean(sourceLayoutSettings?.get('1'));
       const hasCopiedCalendarSettings = Boolean(sourceLayoutSettings?.get('2'));
+      const hasCopiedTimelineSettings = Boolean(sourceLayoutSettings?.get('5'));
       const name = options.name?.trim() || DEFAULT_DATABASE_VIEW_NAMES[layout];
 
       const newViewId = await createFolderView({
@@ -2647,6 +2734,13 @@ export function useAddDatabaseView() {
                 layoutSettings.set(
                   '2',
                   createCalendarLayoutSetting(fallbackFieldOrders, database)
+                );
+              }
+            } else if (layout === DatabaseViewLayout.Timeline) {
+              if (!hasCopiedTimelineSettings) {
+                layoutSettings.set(
+                  '5',
+                  createTimelineLayoutSetting(fallbackFieldOrders, database)
                 );
               }
             }
@@ -2784,6 +2878,22 @@ export function useUpdateDatabaseViewLayoutDispatch() {
                     YjsDatabaseKey.layout_settings,
                     generateCalendarLayoutSettings(fieldOrders, database)
                   );
+                }
+              }
+            } else if (layout === DatabaseViewLayout.Timeline) {
+              if (!existingLayoutSettings?.get('5')) {
+                const fieldOrders = view.get(YjsDatabaseKey.field_orders);
+
+                if (existingLayoutSettings) {
+                  existingLayoutSettings.set(
+                    '5',
+                    createTimelineLayoutSetting(fieldOrders, database)
+                  );
+                } else {
+                  const nextSettings = new Y.Map() as YDatabaseLayoutSettings;
+
+                  nextSettings.set('5', createTimelineLayoutSetting(fieldOrders, database));
+                  view.set(YjsDatabaseKey.layout_settings, nextSettings);
                 }
               }
             }

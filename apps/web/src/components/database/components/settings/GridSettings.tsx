@@ -4,6 +4,7 @@ import Layout from '@/components/database/components/settings/Layout';
 import RowLayoutSettingsDialog from '@/components/database/components/settings/RowLayoutSettingsDialog';
 import Properties from '@/components/database/components/settings/Properties';
 import CalendarSettings from '@/components/database/components/settings/CalendarSettings';
+import TimelineSettings from '@/components/database/components/settings/TimelineSettings';
 import NewPropertyDialog from '@/components/database/components/settings/NewPropertyDialog';
 import CalendarTemplatesDialog from '@/components/database/components/settings/CalendarTemplatesDialog';
 import DeletePropertyConfirm from '@/components/database/components/property/DeletePropertyConfirm';
@@ -49,6 +50,7 @@ function GridSettings ({
             {layout === DatabaseViewLayout.Calendar && (
               <CalendarSettings onManageTemplates={() => setTemplatesOpen(true)} />
             )}
+            {layout === DatabaseViewLayout.Timeline && <TimelineSettings />}
             <Layout currentLayout={layout} />
             <DropdownMenuItem data-testid='row-layout-settings-menu-item' onSelect={() => setRowLayoutOpen(true)}>
               {t('grid.settings.rowLayout.menu')}

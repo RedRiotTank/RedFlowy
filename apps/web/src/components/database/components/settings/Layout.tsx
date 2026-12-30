@@ -42,6 +42,10 @@ function Layout ({
     value: DatabaseViewLayout.Gallery,
     label: t('grid.settings.viewLayouts.gallery'),
     testId: 'gallery',
+  }, {
+    value: DatabaseViewLayout.Timeline,
+    label: t('grid.settings.viewLayouts.timeline'),
+    testId: 'timeline',
   }], [t]);
 
   return (

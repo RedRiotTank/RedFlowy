@@ -50,6 +50,8 @@ import {
   GALLERY_TEXT_FIELD_ID,
   RowMeta,
   SortCondition,
+  TimelineLayoutSetting,
+  TimelineZoomLevel,
 } from './database.type';
 
 export interface Column {
@@ -1102,6 +1104,59 @@ export function useCalendarLayoutSetting() {
           layoutSetting?.get(YjsDatabaseKey.show_template_progress) === undefined
             ? true
             : Boolean(layoutSetting?.get(YjsDatabaseKey.show_template_progress)),
+      });
+    };
+
+    observerHandler();
+    layoutSetting?.observe(observerHandler);
+    layoutSetting?.observeDeep(observerHandler);
+    return () => {
+      layoutSetting?.unobserve(observerHandler);
+      layoutSetting?.unobserveDeep(observerHandler);
+    };
+  }, [layoutSetting]);
+
+  return setting;
+}
+
+export function useTimelineLayoutSetting() {
+  const view = useDatabaseView();
+  const layoutSetting = view?.get(YjsDatabaseKey.layout_settings)?.get('5');
+  const [setting, setSetting] = useState<TimelineLayoutSetting>({
+    fieldId: '',
+    zoomLevel: TimelineZoomLevel.Month,
+    showTable: false,
+    previewFieldIds: [],
+  });
+
+  useEffect(() => {
+    const observerHandler = () => {
+      let previewFieldIds: string[] = [];
+
+      try {
+        const raw = layoutSetting?.get(YjsDatabaseKey.timeline_preview_field_ids);
+
+        if (raw) {
+          const parsed = JSON.parse(String(raw));
+
+          if (Array.isArray(parsed)) {
+            previewFieldIds = parsed.filter((id) => typeof id === 'string');
+          }
+        }
+      } catch (e) {
+        previewFieldIds = [];
+      }
+
+      const rawZoom = layoutSetting?.get(YjsDatabaseKey.zoom_level);
+      const zoomLevel = Number.isNaN(Number(rawZoom))
+        ? TimelineZoomLevel.Month
+        : Math.min(TimelineZoomLevel.Quarter, Math.max(TimelineZoomLevel.Day, Number(rawZoom)));
+
+      setSetting({
+        fieldId: String(layoutSetting?.get(YjsDatabaseKey.field_id) || ''),
+        zoomLevel: zoomLevel as TimelineZoomLevel,
+        showTable: Boolean(layoutSetting?.get(YjsDatabaseKey.show_table)),
+        previewFieldIds,
       });
     };
 

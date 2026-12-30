@@ -3,6 +3,16 @@ use crate::imported_collab::{ImportType, ImportedCollab, ImportedCollabInfo};
 
 use collab_database::database::{Database, get_row_document_id};
 use collab_database::entity::{FieldType, default_type_option_data_from_type};
+use collab_database::fields::select_type_option::{MultiSelectTypeOption, SelectOption, SelectOptionColor, SelectTypeOption, SingleSelectTypeOption};
+use collab_database::fields::TypeOptionData;
+use collab_database::views::OrderArray;
+use collab_database::views::{
+  DatabaseLayout, FieldOrder, FieldSettingsByFieldIdMap, FilterMap, GroupSettingMap,
+  LayoutSetting, RowOrder, SortMap, ViewBuilder,
+};
+use collab::preclude::{FillRef, MapPrelim, ReadTxn, ToJson, TransactionMut};
+use collab::core::origin::CollabOrigin;
+use collab::util::AnyExt;
 use collab_database::fields::{FieldSettingsBuilder, FieldVisibility};
 use collab_database::template::csv::{CSVResource, CSVTemplate};
 use collab_document::blocks::{BlockType, DocumentData, TextDelta, mention_block_data, mention_block_delta};
@@ -13,6 +23,10 @@ use collab_entity::CollabType;
 use futures::stream::{self, StreamExt};
 
 use crate::notion::file::{NotionDatabaseLayoutHint, NotionFile};
+use crate::notion::sidecar::{
+  NotionSidecar, SidecarDatabase, SidecarFilter, SidecarGroup, SidecarProperty, SidecarSort, SidecarView,
+  sidecar_layout_code,
+};
 use crate::notion::walk_dir::{extract_delta_link, extract_external_links};
 use crate::notion::{CSVRelation, ImportedCollabInfoStream};
 use crate::util::{FileId, upload_file_url};
@@ -48,6 +62,7 @@ pub struct NotionPage {
   pub host: String,
   pub is_dir: bool,
   pub csv_relation: CSVRelation,
+  pub sidecar: Arc<NotionSidecar>,
 }
 
 impl NotionPage {
@@ -218,7 +233,14 @@ impl NotionPage {
         };
 
         let mut document_data = document.get_document_data()?;
-        if convert_inline_database_blocks(&mut document_data, &inline_database_view_ids) {
+        let mut document_changed =
+          convert_inline_database_blocks(&mut document_data, &inline_database_view_ids);
+        if let Some(page_meta) = self.sidecar.page_meta_for(self.notion_id.as_deref()) {
+          if append_inline_database_blocks(&mut document_data, &page_meta.inline_databases) {
+            document_changed = true;
+          }
+        }
+        if document_changed {
           document = Document::create(&self.view_id, document_data, default_client_id())?;
         }
 
@@ -553,8 +575,9 @@ impl NotionPage {
         };
 
         // create csv template, we need to set the view id as csv template view id
+        let has_sidecar = self.sidecar.database_for(self.notion_id.as_deref()).is_some();
         let mut csv_template =
-          CSVTemplate::try_from_reader(content.as_bytes(), true, Some(csv_resource))?;
+          CSVTemplate::try_from_reader(content.as_bytes(), !has_sidecar, Some(csv_resource))?;
         csv_template.reset_view_id(self.view_id.clone());
         let database_id = csv_template.database_id.clone();
 
@@ -575,12 +598,17 @@ impl NotionPage {
         }
         apply_imported_database_relations(&mut database, &content, file_path.parent(), &self.notion_name);
         apply_imported_view_visibility(&mut database, view_file_path.as_deref());
-        if let Some(view_id) = database.get_first_database_view_id() {
-          let database_name = self.notion_name.clone();
+        if let Some(sidecar_db) = self.sidecar.database_for(self.notion_id.as_deref()) {
+          apply_sidecar_database(&mut database, sidecar_db, &self.view_id);
+        }
+        if !self.sidecar.database_for(self.notion_id.as_deref()).is_some_and(|db| !db.views.is_empty()) {
+          if let Some(view_id) = database.get_first_database_view_id() {
+            let database_name = self.notion_name.clone();
 
-          database.update_database_view(&view_id, |update| {
-            update.set_name(database_name);
-          });
+            database.update_database_view(&view_id, |update| {
+              update.set_name(database_name);
+            });
+          }
         }
         let mut row_documents = row_documents.clone();
 
@@ -724,6 +752,476 @@ impl NotionPage {
   }
 }
 
+
+
+fn json_to_any(value: &serde_json::Value) -> Any {
+  match value {
+    serde_json::Value::Null => Any::Null,
+    serde_json::Value::Bool(b) => Any::Bool(*b),
+    serde_json::Value::Number(n) => {
+      if let Some(i) = n.as_i64() {
+        Any::BigInt(i)
+      } else if let Some(u) = n.as_u64() {
+        Any::BigInt(u as i64)
+      } else {
+        Any::BigInt(n.as_f64().unwrap_or_default() as i64)
+      }
+    },
+    serde_json::Value::String(s) => Any::String(s.clone().into()),
+    serde_json::Value::Array(items) => {
+      Any::Array(items.iter().map(json_to_any).collect())
+    },
+    serde_json::Value::Object(map) => {
+      let any_map = map
+        .iter()
+        .map(|(k, v)| (k.clone(), json_to_any(v)))
+        .collect::<HashMap<String, Any>>();
+      Any::from(any_map)
+    },
+  }
+}
+
+fn field_lookup(database: &Database) -> HashMap<String, String> {
+  database
+    .get_fields(None)
+    .into_iter()
+    .map(|field| (field.name.trim().to_lowercase(), field.id.clone()))
+    .collect()
+}
+
+fn lookup_field_id(lookup: &HashMap<String, String>, name: &str) -> Option<String> {
+  lookup.get(&name.trim().to_lowercase()).cloned()
+}
+
+fn sidecar_property_field_type(prop: &SidecarProperty) -> FieldType {
+  match prop.kind.as_str() {
+    "number" => FieldType::Number,
+    "date" => FieldType::DateTime,
+    "select" | "status" => FieldType::SingleSelect,
+    "multi_select" => FieldType::MultiSelect,
+    "checkbox" => FieldType::Checkbox,
+    "url" => FieldType::URL,
+    "relation" => FieldType::Relation,
+    "created_time" => FieldType::CreatedTime,
+    "last_edited_time" => FieldType::LastEditedTime,
+    _ => FieldType::RichText,
+  }
+}
+
+fn select_option_color(color: &str, index: usize) -> SelectOptionColor {
+  match color.trim().to_lowercase().as_str() {
+    "purple" => SelectOptionColor::Purple,
+    "pink" => SelectOptionColor::Pink,
+    "lightpink" | "light_pink" => SelectOptionColor::LightPink,
+    "orange" => SelectOptionColor::Orange,
+    "yellow" => SelectOptionColor::Yellow,
+    "lime" => SelectOptionColor::Lime,
+    "green" => SelectOptionColor::Green,
+    "aqua" => SelectOptionColor::Aqua,
+    "blue" => SelectOptionColor::Blue,
+    _ => SelectOptionColor::from(index),
+  }
+}
+
+fn build_select_options(options: &[crate::notion::sidecar::SidecarOption]) -> Vec<SelectOption> {
+  options
+    .iter()
+    .enumerate()
+    .filter(|(_, option)| !option.name.trim().is_empty())
+    .map(|(index, option)| SelectOption {
+      id: option.name.clone(),
+      name: option.name.clone(),
+      color: select_option_color(&option.color, index),
+    })
+    .collect()
+}
+
+fn apply_sidecar_properties(database: &mut Database, sidecar_db: &SidecarDatabase) {
+  let fields = database.get_fields(None);
+  for property in &sidecar_db.properties {
+    let Some(field) = fields
+      .iter()
+      .find(|field| field.name.trim().eq_ignore_ascii_case(property.name.trim()))
+    else {
+      continue;
+    };
+    let field_type = sidecar_property_field_type(property);
+    let type_option = match field_type {
+      FieldType::SingleSelect => {
+        let _ = SingleSelectTypeOption;
+        let option = SelectTypeOption {
+          options: build_select_options(&property.options),
+          disable_color: false,
+        };
+        Some(TypeOptionData::from(SingleSelectTypeOption(option)))
+      },
+      FieldType::MultiSelect => {
+        let option = SelectTypeOption {
+          options: build_select_options(&property.options),
+          disable_color: false,
+        };
+        Some(TypeOptionData::from(MultiSelectTypeOption(option)))
+      },
+      _ => Some(default_type_option_data_from_type(field_type)),
+    };
+
+    database.update_field(&field.id, |update| {
+      update
+        .set_field_type(i64::from(field_type))
+        .set_type_option(i64::from(field_type), type_option);
+    });
+  }
+}
+
+fn build_filters(
+  filters: &[SidecarFilter],
+  lookup: &HashMap<String, String>,
+) -> Vec<FilterMap> {
+  filters
+    .iter()
+    .filter_map(|filter| {
+      let field_id = lookup_field_id(lookup, &filter.field)?;
+      let content = if filter.field_type == "checkbox" {
+        String::new()
+      } else {
+        filter.content.clone()
+      };
+      Some(HashMap::from([
+        ("id".to_string(), Any::String(format!("f:{}", uuid::Uuid::new_v4().simple()).into())),
+        ("field_id".to_string(), Any::String(field_id.into())),
+        ("condition".to_string(), Any::BigInt(filter.condition)),
+        ("content".to_string(), Any::String(content.into())),
+        ("filter_type".to_string(), Any::BigInt(0)),
+        ("type".to_string(), Any::BigInt(0)),
+      ]))
+    })
+    .collect()
+}
+
+fn build_sorts(sorts: &[SidecarSort], lookup: &HashMap<String, String>) -> Vec<SortMap> {
+  sorts
+    .iter()
+    .filter_map(|sort| {
+      let field_id = lookup_field_id(lookup, &sort.field)?;
+      Some(HashMap::from([
+        ("id".to_string(), Any::String(format!("s:{}", uuid::Uuid::new_v4().simple()).into())),
+        ("field_id".to_string(), Any::String(field_id.into())),
+        ("condition".to_string(), Any::BigInt(sort.condition)),
+      ]))
+    })
+    .collect()
+}
+
+fn build_groups(
+  group: Option<&SidecarGroup>,
+  lookup: &HashMap<String, String>,
+) -> Vec<GroupSettingMap> {
+  let Some(group) = group else {
+    return vec![];
+  };
+  let Some(field_id) = lookup_field_id(lookup, &group.field) else {
+    return vec![];
+  };
+  let mut columns = vec![Any::from(HashMap::from([
+    ("id".to_string(), Any::String(field_id.clone().into())),
+    ("visible".to_string(), Any::Bool(!group.hide_empty)),
+  ]))];
+  for column in &group.columns {
+    columns.push(Any::from(HashMap::from([
+      ("id".to_string(), Any::String(column.id.clone().into())),
+      ("visible".to_string(), Any::Bool(column.visible)),
+    ])));
+  }
+
+  vec![HashMap::from([
+    ("id".to_string(), Any::String(format!("g:{}", &uuid::Uuid::new_v4().simple().to_string()[..8]).into())),
+    ("field_id".to_string(), Any::String(field_id.into())),
+    ("content".to_string(), Any::String(String::new().into())),
+    ("groups".to_string(), Any::Array(columns.into())),
+  ])]
+}
+
+fn build_field_settings(
+  database: &Database,
+  view: &SidecarView,
+) -> FieldSettingsByFieldIdMap {
+  let visible: HashMap<String, (bool, Option<i32>)> = view
+    .fields
+    .iter()
+    .map(|field| {
+      (
+        field.name.trim().to_lowercase(),
+        (field.visible, field.width),
+      )
+    })
+    .collect();
+  let mut map = HashMap::new();
+  for field in database.get_fields(None) {
+    let (is_visible, width) = if field.is_primary {
+      (true, visible.get(&field.name.trim().to_lowercase()).and_then(|(_, w)| *w))
+    } else if let Some((visible, width)) = visible.get(&field.name.trim().to_lowercase()) {
+      (*visible, *width)
+    } else {
+      (false, None)
+    };
+    let mut settings: HashMap<String, Any> = HashMap::new();
+    settings.insert(
+      "visibility".to_string(),
+      Any::BigInt(i64::from(if is_visible {
+        FieldVisibility::AlwaysShown
+      } else {
+        FieldVisibility::AlwaysHidden
+      })),
+    );
+    settings.insert("wrap".to_string(), Any::Bool(true));
+    if let Some(width) = width {
+      settings.insert("width".to_string(), Any::BigInt(width as i64));
+    }
+    map.insert(field.id.clone(), settings);
+  }
+  FieldSettingsByFieldIdMap::from(map)
+}
+
+fn translate_layout_settings(
+  value: &serde_json::Value,
+  lookup: &HashMap<String, String>,
+) -> serde_json::Value {
+  match value {
+    serde_json::Value::Object(map) => {
+      let mut result = serde_json::Map::new();
+      for (key, item) in map {
+        let translated = if key == "field_id" {
+          if let Some(name) = item.as_str() {
+            if let Some(field_id) = lookup_field_id(lookup, name) {
+              serde_json::Value::String(field_id)
+            } else {
+              item.clone()
+            }
+          } else {
+            item.clone()
+          }
+        } else if key.ends_with("preview_field_ids") {
+          if let Some(items) = item.as_array() {
+            serde_json::Value::Array(
+              items
+                .iter()
+                .map(|entry| {
+                  if let Some(name) = entry.as_str() {
+                    if let Some(field_id) = lookup_field_id(lookup, name) {
+                      return serde_json::Value::String(field_id);
+                    }
+                  }
+                  entry.clone()
+                })
+                .collect(),
+            )
+          } else {
+            item.clone()
+          }
+        } else {
+          translate_layout_settings(item, lookup)
+        };
+        result.insert(key.clone(), translated);
+      }
+      serde_json::Value::Object(result)
+    },
+    serde_json::Value::Array(items) => {
+      serde_json::Value::Array(items.iter().map(|item| translate_layout_settings(item, lookup)).collect())
+    },
+    other => other.clone(),
+  }
+}
+
+fn write_view_layout_settings(
+  txn: &mut collab::preclude::TransactionMut,
+  view_map: &MapRef,
+  sidecar_view: &SidecarView,
+  lookup: &HashMap<String, String>,
+) {
+  if sidecar_view.layout_settings.is_empty() {
+    return;
+  }
+  let settings_map: MapRef = view_map.get_or_init(txn, "layout_settings");
+  for (layout_key, layout_value) in &sidecar_view.layout_settings {
+    let translated = translate_layout_settings(layout_value, lookup);
+    let inner: MapRef = settings_map.get_or_init(txn, layout_key.as_str());
+    json_to_any(&translated).fill(txn, &inner).unwrap();
+  }
+}
+
+fn apply_sidecar_database(database: &mut Database, sidecar_db: &SidecarDatabase, primary_view_id: &str) {
+  if sidecar_db.properties.is_empty() && sidecar_db.views.is_empty() {
+    return;
+  }
+  apply_sidecar_properties(database, sidecar_db);
+  if sidecar_db.views.is_empty() {
+    return;
+  }
+
+  let lookup = field_lookup(database);
+  database_id_apply_views(database, sidecar_db, primary_view_id, &lookup);
+  if let Some(first_view_id) = database.get_first_database_view_id() {
+    let _ = first_view_id;
+  }
+}
+
+fn database_id_apply_views(
+  database: &mut Database,
+  sidecar_db: &SidecarDatabase,
+  primary_view_id: &str,
+  lookup: &HashMap<String, String>,
+) {
+  let field_orders = database.get_all_field_orders();
+  let row_orders = {
+    let txn = database.collab.transact();
+    let Some(views): Option<MapRef> = database.collab.data.get_with_path(&txn, ["database", "views"]) else {
+      return;
+    };
+    let Some(map_ref) = views.get_with_txn::<_, MapRef>(&txn, primary_view_id) else {
+      return;
+    };
+    map_ref
+      .get_with_txn::<_, collab::preclude::ArrayRef>(&txn, "row_orders")
+      .map(|array_ref| {
+        collab_database::views::RowOrderArray::new(array_ref)
+          .get_objects_with_txn(&txn)
+      })
+      .unwrap_or_default()
+  };
+
+  let template_view_id = database
+    .get_all_views()
+    .into_iter()
+    .find(|view| view.id == primary_view_id)
+    .map(|view| view.id)
+    .or_else(|| database.get_all_views().into_iter().next().map(|view| view.id));
+
+  let Some(template_view_id) = template_view_id else {
+    return;
+  };
+  let db_id = database.get_database_id();
+  let now = chrono::Utc::now().timestamp();
+
+  for (index, sidecar_view) in sidecar_db.views.iter().enumerate() {
+    let layout_code = sidecar_layout_code(&sidecar_view.layout);
+    let filters = build_filters(&sidecar_view.filters, lookup);
+    let sorts = build_sorts(&sidecar_view.sorts, lookup);
+    let groups = build_groups(sidecar_view.group.as_ref(), lookup);
+    let field_settings = build_field_settings(database, sidecar_view);
+    let view_id = if index == 0 {
+      template_view_id.clone()
+    } else {
+      sidecar_view.id.clone()
+    };
+
+    if index == 0 {
+      database.update_database_view(&view_id, |update| {
+        update
+          .set_name(&sidecar_view.name)
+          .set_filters(filters)
+          .set_sorts(sorts)
+          .set_groups(groups)
+          .set_field_settings(field_settings);
+      });
+    } else {
+      let data = database.collab.data.clone();
+      let mut txn = database.collab.transact_mut();
+      let Some(views): Option<MapRef> = data.get_with_path(&txn, ["database", "views"]) else {
+        return;
+      };
+      let view_map: MapRef = views.insert(&mut txn, view_id.as_str(), MapPrelim::default());
+      let field_orders = field_orders.clone();
+      let row_orders = row_orders.clone();
+      ViewBuilder::new(&mut txn, view_map.clone())
+        .update(|update| {
+          update
+            .set_view_id(&view_id)
+            .set_database_id(db_id.clone())
+            .set_name(&sidecar_view.name)
+            .set_layout_type(DatabaseLayout::Grid)
+            .set_created_at(now + index as i64)
+            .set_modified_at(now + index as i64)
+            .set_filters(filters)
+            .set_sorts(sorts)
+            .set_groups(groups)
+            .set_field_settings(field_settings)
+            .set_field_orders(field_orders)
+            .set_row_orders(row_orders)
+            .set_is_inline(false);
+        })
+        .done();
+      view_map.insert(&mut txn, "layout", Any::BigInt(layout_code));
+      write_view_layout_settings(&mut txn, &view_map, sidecar_view, lookup);
+    }
+
+    if index == 0 {
+      let data = database.collab.data.clone();
+      let mut txn = database.collab.transact_mut();
+      let Some(views): Option<MapRef> = data.get_with_path(&txn, ["database", "views"]) else {
+        return;
+      };
+      if let Some(view_map) = views.get_with_txn::<_, MapRef>(&txn, view_id.as_str()) {
+        view_map.insert(&mut txn, "layout", Any::BigInt(layout_code));
+        write_view_layout_settings(&mut txn, &view_map, sidecar_view, lookup);
+      }
+    }
+  }
+
+  let data = database.collab.data.clone();
+  let mut txn = database.collab.transact_mut();
+  if let Some(database_map) = data.get_with_path::<_, _, MapRef>(&txn, ["database"]) {
+    let view_order = sidecar_db
+      .views
+      .iter()
+      .enumerate()
+      .map(|(index, view)| {
+        if index == 0 {
+          template_view_id.clone()
+        } else {
+          view.id.clone()
+        }
+      })
+      .collect::<Vec<_>>();
+    database_map.insert(
+      &mut txn,
+      "view_orders",
+      Any::String(serde_json::to_string(&view_order).unwrap_or_default().into()),
+    );
+  }
+}
+
+fn append_inline_database_blocks(document_data: &mut DocumentData, view_ids: &[String]) -> bool {
+  if view_ids.is_empty() {
+    return false;
+  }
+  let Some(root) = document_data.blocks.get(&document_data.page_id).cloned() else {
+    return false;
+  };
+  let mut appended = false;
+  for view_id in view_ids {
+    let block_id = collab_document::document_data::generate_id();
+    let children_id = collab_document::document_data::generate_id();
+    let block = collab_document::blocks::Block {
+      id: block_id.clone(),
+      ty: "grid".to_string(),
+      parent: document_data.page_id.clone(),
+      children: children_id.clone(),
+      external_id: None,
+      external_type: None,
+      data: HashMap::from([("view_id".to_string(), json!(view_id))]),
+    };
+    document_data.blocks.insert(block_id.clone(), block);
+    document_data.meta.children_map.insert(children_id, vec![]);
+    document_data
+      .meta
+      .children_map
+      .entry(root.children.clone())
+      .or_default()
+      .push(block_id);
+    appended = true;
+  }
+  appended
+}
 
 /// Replace paragraph blocks that represented Notion linked database views with real inline
 /// database blocks referencing the imported database view id.
