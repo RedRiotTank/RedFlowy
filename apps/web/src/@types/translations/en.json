@@ -1611,7 +1611,10 @@
       "addDiscussion": "Write a comment...",
       "postDiscussion": "Post",
       "noDiscussions": "No discussions yet.",
-      "replyDiscussion": "Reply"
+      "replyDiscussion": "Reply",
+      "renameProperty": "Rename",
+      "deleteProperty": "Delete property",
+      "customizeLayout": "Customize layout"
     },
     "sort": {
       "ascending": "Ascending",
