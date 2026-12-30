@@ -81,9 +81,15 @@ function RelationFieldRow({ rowId, fieldId }: { rowId: string; fieldId: string }
         {!readOnly && (
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-              <Button type='button' variant='ghost' size='sm' className='h-7 gap-1 px-2 text-xs'>
+              <Button
+                type='button'
+                variant='ghost'
+                size='sm'
+                data-testid={`row-add-relation-${fieldId}`}
+                className='h-7 gap-1 px-2 text-xs'
+              >
                 <PlusIcon className='h-3.5 w-3.5' />
-                {t('grid.rowPage.addRelation')}
+                {t('grid.rowPage.addRelationNamed', { name: fieldName })}
               </Button>
             </PopoverTrigger>
             <PopoverContent

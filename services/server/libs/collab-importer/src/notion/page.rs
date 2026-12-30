@@ -2,6 +2,7 @@ use crate::error::ImporterError;
 use crate::imported_collab::{ImportType, ImportedCollab, ImportedCollabInfo};
 
 use collab_database::database::{Database, get_row_document_id};
+use collab_database::entity::{FieldType, default_type_option_data_from_type};
 use collab_database::template::csv::{CSVResource, CSVTemplate};
 use collab_document::blocks::{BlockType, DocumentData, TextDelta, mention_block_data, mention_block_delta};
 use collab_document::document::Document;
@@ -570,6 +571,7 @@ impl NotionPage {
         if let NotionFile::CSV { layout_hint: Some(layout_hint), .. } = &self.notion_file {
           apply_imported_database_layout(&mut database, *layout_hint);
         }
+        apply_imported_database_relations(&mut database, &content, file_path.parent(), &self.notion_name);
         let mut row_documents = row_documents.clone();
 
         if let Some(field) = database.get_primary_field() {
@@ -886,6 +888,220 @@ fn apply_imported_buttons(document_data: &mut DocumentData, buttons: &[ImportedB
   }
 }
 
+fn is_link_like_relation_header(name: &str) -> bool {
+  let lower = name.to_lowercase();
+  let tokens: Vec<&str> = lower
+    .split(|c: char| !c.is_alphanumeric())
+    .filter(|token| !token.is_empty())
+    .collect();
+
+  tokens
+    .iter()
+    .any(|token| matches!(*token, "url" | "link" | "href" | "uri"))
+}
+
+fn notion_relation_canonical(name: &str) -> Option<&'static str> {
+  let lower = name.to_lowercase();
+  let normalized = lower.split_whitespace().collect::<Vec<_>>().join(" ");
+
+  if normalized.contains("bloques de notas") {
+    return Some("bloques de notas");
+  }
+
+  let tokens: Vec<&str> = lower
+    .split(|c: char| !c.is_alphanumeric())
+    .filter(|token| !token.is_empty())
+    .collect();
+  let aliases: &[(&str, &str)] = &[
+    ("tarea", "tareas"),
+    ("tareas", "tareas"),
+    ("task", "tareas"),
+    ("tasks", "tareas"),
+    ("nota", "notas"),
+    ("notas", "notas"),
+    ("note", "notas"),
+    ("notes", "notas"),
+    ("proyecto", "proyectos"),
+    ("proyectos", "proyectos"),
+    ("project", "proyectos"),
+    ("projects", "proyectos"),
+    ("referencia", "referencias"),
+    ("referencias", "referencias"),
+    ("reference", "referencias"),
+    ("references", "referencias"),
+    ("tema", "temas"),
+    ("temas", "temas"),
+    ("topic", "temas"),
+    ("topics", "temas"),
+    ("objetivo", "objetivos"),
+    ("objetivos", "objetivos"),
+    ("goal", "objetivos"),
+    ("goals", "objetivos"),
+    ("objective", "objetivos"),
+    ("objectives", "objetivos"),
+    ("keyresult", "keyresults"),
+    ("keyresults", "keyresults"),
+    ("area", "areas"),
+    ("areas", "areas"),
+    ("destacado", "destacados"),
+    ("destacados", "destacados"),
+    ("highlight", "destacados"),
+    ("highlights", "destacados"),
+    ("evento", "eventos"),
+    ("eventos", "eventos"),
+    ("event", "eventos"),
+    ("events", "eventos"),
+    ("meeting", "eventos"),
+    ("meetings", "eventos"),
+    ("bloque", "bloques de notas"),
+    ("bloques", "bloques de notas"),
+    ("block", "bloques de notas"),
+    ("blocks", "bloques de notas"),
+  ];
+
+  for token in tokens.iter().rev() {
+    if let Some((_, canonical)) = aliases.iter().find(|(alias, _)| alias == token) {
+      return Some(canonical);
+    }
+  }
+  None
+}
+
+fn strip_notion_export_suffix(stem: &str) -> String {
+  let mut value = stem.trim();
+  if let Some(stripped) = value.strip_suffix("_all") {
+    value = stripped;
+  }
+  if value.len() > 33 {
+    let (base, suffix) = value.split_at(value.len() - 33);
+    if suffix.starts_with(' ')
+      && suffix[1..].chars().all(|c| c.is_ascii_hexdigit())
+      && suffix[1..].len() == 32
+    {
+      return base.to_string();
+    }
+  }
+  value.to_string()
+}
+
+fn collect_sibling_relation_targets(parent_dir: Option<&Path>) -> HashSet<&'static str> {
+  let mut targets = HashSet::new();
+  let Some(parent_dir) = parent_dir else {
+    return targets;
+  };
+  let Ok(entries) = std::fs::read_dir(parent_dir) else {
+    return targets;
+  };
+
+  for entry in entries.filter_map(Result::ok) {
+    let path = entry.path();
+    let name = if path.is_dir() {
+      path.file_name().and_then(|name| name.to_str()).map(|s| s.to_string())
+    } else if matches!(
+      path.extension().and_then(|ext| ext.to_str()),
+      Some("csv") | Some("md")
+    ) {
+      path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .map(strip_notion_export_suffix)
+    } else {
+      None
+    };
+
+    if let Some(name) = name {
+      if let Some(canonical) = notion_relation_canonical(&name) {
+        targets.insert(canonical);
+      }
+    }
+  }
+
+  targets
+}
+
+fn looks_like_notion_relation_cell(cell: &str) -> bool {
+  let lower = cell.to_lowercase();
+
+  if lower.contains("app.notion.com/p/") || lower.contains("notion.so/") {
+    return true;
+  }
+
+  lower.contains('(')
+    && lower.contains(')')
+    && (lower.contains("%20") || lower.contains("bases de datos") || lower.contains(".csv"))
+}
+
+fn apply_imported_database_relations(
+  database: &mut Database,
+  csv_content: &str,
+  parent_dir: Option<&Path>,
+  current_database_name: &str,
+) {
+  let mut reader = csv::ReaderBuilder::new()
+    .flexible(true)
+    .from_reader(csv_content.as_bytes());
+  let Ok(headers) = reader.headers().cloned() else {
+    return;
+  };
+  let records: Vec<csv::StringRecord> = reader.records().filter_map(|record| record.ok()).collect();
+  let target_names = collect_sibling_relation_targets(parent_dir);
+  let mut relation_headers = HashSet::new();
+
+  for (index, header) in headers.iter().enumerate() {
+    let header = header.trim();
+    if header.is_empty() {
+      continue;
+    }
+    let cells: Vec<&str> = records
+      .iter()
+      .filter_map(|record| record.get(index))
+      .map(str::trim)
+      .filter(|cell| !cell.is_empty())
+      .take(10)
+      .collect();
+    let has_relation_links = cells.iter().any(|cell| looks_like_notion_relation_cell(cell));
+    let matches_target = !is_link_like_relation_header(header)
+      && notion_relation_canonical(header)
+        .is_some_and(|canonical| target_names.contains(canonical));
+
+    if has_relation_links || matches_target {
+      relation_headers.insert(header.to_lowercase());
+    }
+  }
+
+  if relation_headers.is_empty() {
+    return;
+  }
+
+  let relation_field_type = i64::from(FieldType::Relation);
+  let current_canonical = notion_relation_canonical(current_database_name);
+  let database_id = database.get_database_id();
+  let fields = database.get_fields(None);
+
+  for field in fields {
+    if field.is_primary || field.field_type == relation_field_type {
+      continue;
+    }
+    let field_name = field.name.trim().to_lowercase();
+
+    if relation_headers.contains(&field_name) {
+      let mut type_option = default_type_option_data_from_type(FieldType::Relation);
+
+      if current_canonical.is_some()
+        && notion_relation_canonical(field.name.trim()) == current_canonical
+      {
+        type_option.insert("database_id".to_string(), Any::from(database_id.clone()));
+      }
+
+      database.update_field(&field.id, |update| {
+        update
+          .set_field_type(relation_field_type)
+          .set_type_option(relation_field_type, Some(type_option));
+      });
+    }
+  }
+}
+
 fn apply_imported_database_layout(database: &mut Database, layout_hint: NotionDatabaseLayoutHint) {
   let code = layout_hint.database_layout_code();
   let data = database.collab.data.clone();
@@ -994,6 +1210,34 @@ pub struct DatabaseImportContent {
   pub resource: CollabResource,
 }
 
+
+
+#[cfg(test)]
+mod notion_relation_tests {
+  use super::*;
+
+  #[test]
+  fn test_relation_canonical_names() {
+    assert_eq!(notion_relation_canonical("Notas"), Some("notas"));
+    assert_eq!(notion_relation_canonical("Sub-Task"), Some("tareas"));
+    assert_eq!(notion_relation_canonical("Evento"), Some("eventos"));
+    assert_eq!(notion_relation_canonical("Bloques de notas"), Some("bloques de notas"));
+    assert_eq!(notion_relation_canonical("Proyectos relacionados"), Some("proyectos"));
+    assert!(is_link_like_relation_header("Meeting Link"));
+    assert!(!is_link_like_relation_header("Notas"));
+  }
+
+  #[test]
+  fn test_relation_cell_shapes() {
+    assert!(looks_like_notion_relation_cell(
+      "Untitled (https://app.notion.com/p/8e8ef0a91c7c474dbeb8b0ab3308aca2?pvs=21)"
+    ));
+    assert!(looks_like_notion_relation_cell(
+      "X (Adri%C3%A0%20-%20Segundo%20Cerebro/Bases%20de%20datos/Temas/X%2043382dc5)"
+    ));
+    assert!(!looks_like_notion_relation_cell("Plain text value"));
+  }
+}
 
 #[cfg(test)]
 mod inline_database_tests {

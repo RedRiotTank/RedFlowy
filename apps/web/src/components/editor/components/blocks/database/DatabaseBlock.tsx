@@ -141,6 +141,7 @@ export const DatabaseBlock = memo(
                   {...context}
                   workspaceId={workspaceId}
                   doc={doc}
+                  rowId={undefined}
                   iidIndex={viewId}
                   viewId={selectedViewId}
                   createRowDoc={createRowDoc}

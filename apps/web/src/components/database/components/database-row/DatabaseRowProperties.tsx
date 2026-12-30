@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   FieldType,
@@ -16,12 +17,18 @@ import { DatabaseViewLayout, YjsDatabaseKey, YjsEditorKey } from '@/application/
 import RowNewProperty from '@/components/database/components/database-row/RowNewProperty';
 import RowProperty from '@/components/database/components/database-row/RowProperty';
 import RowSwitchFieldsHidden from '@/components/database/components/database-row/RowSwitchFieldsHidden';
+import RowLayoutSettingsDialog from '@/components/database/components/settings/RowLayoutSettingsDialog';
+import { ReactComponent as SettingsIcon } from '@/assets/icons/settings.svg';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { DragContext, useDragContextValue } from '@/components/database/components/drag-and-drop/useDragContext';
 import { getScrollParent } from '@/components/global-comment/utils';
 import { cn } from '@/lib/utils';
 
 export function DatabaseRowProperties({ rowId }: { rowId: string }) {
+  const { t } = useTranslation();
   const primaryFieldId = usePrimaryFieldId();
+  const [layoutSettingsOpen, setLayoutSettingsOpen] = useState(false);
   const [isFilterHidden, setIsFilterHidden] = useState(true);
   const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
 
@@ -185,6 +192,25 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
           readOnly ? 'px-24 max-sm:px-6' : 'px-[70px] max-sm:px-2'
         )}
       >
+        {!readOnly && (
+          <div className='flex justify-end px-1'>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  data-testid='row-properties-layout-settings'
+                  aria-label={t('grid.settings.rowLayout.menu')}
+                  onClick={() => setLayoutSettingsOpen(true)}
+                >
+                  <SettingsIcon className='h-4 w-4' />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t('grid.settings.rowLayout.menu')}</TooltipContent>
+            </Tooltip>
+          </div>
+        )}
         {visibleFields.map((field) => {
           return (
             <RowProperty
@@ -216,6 +242,7 @@ export function DatabaseRowProperties({ rowId }: { rowId: string }) {
         })}
         {!readOnly && <RowNewProperty setActivePropertyId={setActivePropertyId} />}
       </div>
+      <RowLayoutSettingsDialog open={layoutSettingsOpen} onClose={() => setLayoutSettingsOpen(false)} />
     </DragContext.Provider>
   );
 }

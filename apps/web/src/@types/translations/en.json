@@ -1601,6 +1601,7 @@
       "discussions": "Discussions",
       "noRelations": "No relations yet",
       "addRelation": "Add relation",
+      "addRelationNamed": "Add {{name}}",
       "showMoreProperties_one": "Show {{count}} more property",
       "showMoreProperties_other": "Show {{count}} more properties",
       "hideMoreProperties_one": "Hide {{count}} property",
